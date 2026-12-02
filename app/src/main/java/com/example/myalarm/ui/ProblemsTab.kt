@@ -220,15 +220,17 @@ private fun RandomPracticeCard(state: AppState, onPractice: (PracticeConfig) -> 
         Box(
             Modifier
                 .bouncyClickable(enabled = pool.isNotEmpty()) {
-                    // 가능하면 방금 풀었던 문제는 피해서 고른다
-                    val pick = pool.filter { it.text != lastText }.ifEmpty { pool }.random()
-                    lastText = pick.text
+                    // 저장한 문제를 무작위 순서로 섞어 듣기 연습으로 푼다. ("다른 문제"를 누르면 다음 문제)
+                    // 가능하면 방금 처음 풀었던 문제로 시작하지 않는다
+                    val first = pool.filter { it.text != lastText }.ifEmpty { pool }.random()
+                    lastText = first.text
                     onPractice(
                         PracticeConfig(
                             title = "랜덤 문제",
                             difficulty = Difficulty.NORMAL,
-                            count = 1,
-                            customProblems = listOf(pick)
+                            count = pool.size,
+                            customProblems = listOf(first) + pool.filter { it !== first }.shuffled(),
+                            listening = true
                         )
                     )
                 }

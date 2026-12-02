@@ -70,7 +70,9 @@ data class PracticeConfig(
     val title: String,
     val difficulty: Difficulty,
     val count: Int,
-    val customProblems: List<Problem>? = null
+    val customProblems: List<Problem>? = null,
+    /** true 면 알람처럼 소리로 읽어 주는 듣기 연습 화면으로 푼다 (랜덤 문제) */
+    val listening: Boolean = false
 )
 
 /** 정확한 알람 권한이 없으면 설정 화면으로 보내고 false 를 돌려준다. */
@@ -267,7 +269,17 @@ fun WakeApp(state: AppState) {
             )
         }
 
-        practice?.let { config ->
+        practice?.takeIf { it.listening }?.let { config ->
+            ListeningPracticeScreen(
+                problems = config.customProblems.orEmpty(),
+                onClose = {
+                    practice = null
+                    state.reload()
+                }
+            )
+        }
+
+        practice?.takeIf { !it.listening }?.let { config ->
             val problems = remember(config, state.questions.size) {
                 config.customProblems
                     ?: ProblemGenerator.savedProblems(state.questions, config.count)

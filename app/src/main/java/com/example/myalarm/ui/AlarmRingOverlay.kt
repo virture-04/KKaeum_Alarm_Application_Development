@@ -544,17 +544,20 @@ private fun ListeningPanel(phase: QuizPhase, secondsLeft: Int, readFailed: Boole
 }
 
 @Composable
-private fun ChoiceRow(
+internal fun ChoiceRow(
     letter: String,
     text: String,
     isSelected: Boolean,
     judged: Boolean,
     isRight: Boolean,
     enabled: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    /** 연습용: 채점 뒤 정답 보기도 초록으로 알려 준다 (알람에서는 정답을 알려 주지 않는다) */
+    isAnswer: Boolean = false,
+    revealAnswer: Boolean = false
 ) {
     // 채점 뒤에는 내가 고른 보기만 정답(초록)/오답(빨강)으로 표시한다. 오답일 때 정답은 알려 주지 않는다.
-    val markRight = judged && isSelected && isRight
+    val markRight = judged && ((isSelected && isRight) || (revealAnswer && isAnswer))
     val markWrong = judged && isSelected && !isRight
     val bg = when {
         markRight -> Color(0xFFDFF4EA)
@@ -589,7 +592,7 @@ private fun ChoiceRow(
                 .background(
                     when {
                         markWrong -> WakeColors.Red
-                        isSelected -> WakeColors.Green
+                        isSelected || markRight -> WakeColors.Green
                         else -> Color.White
                     }
                 ),
@@ -597,7 +600,7 @@ private fun ChoiceRow(
         ) {
             WText(
                 letter, 13, weight = FontWeight.ExtraBold,
-                color = if (isSelected) Color.White else WakeColors.Subtle
+                color = if (isSelected || markRight) Color.White else WakeColors.Subtle
             )
         }
         WText(
@@ -609,7 +612,7 @@ private fun ChoiceRow(
 
 /** 읽는 중임을 보여 주는 소리 막대 */
 @Composable
-private fun SoundWave() {
+internal fun SoundWave() {
     val transition = rememberInfiniteTransition(label = "wave")
     Row(
         Modifier.height(36.dp),
