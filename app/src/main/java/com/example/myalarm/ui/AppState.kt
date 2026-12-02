@@ -59,6 +59,7 @@ class AppState(private val appContext: Context) {
     private val questionDao get() = AppDatabase.getInstance(appContext).questionDao()
 
     init {
+        SharedProblemsRepository.init(appContext)
         reload()
     }
 

@@ -1,28 +1,33 @@
 package com.example.myalarm
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import com.example.myalarm.data.Question
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * 파이어베이스(Firebase Realtime Database) REST API 연결 설정.
- * 예) "https://my-alarm-app-default-rtdb.firebaseio.com" 또는 "https://my-wake-app.example.com"
- * 주소를 적으면 파이어베이스 Realtime Database 와 실시간으로 연동하여 공유 문제를 가져오고 업로드합니다.
+ * 파이어베이스 Firestore 연결 설정 (REST API 사용, SDK 없이 HTTP 로 직접 통신한다).
+ * 값은 Firebase 콘솔에서 받은 google-services.json 의 project_id / current_key 이다.
  */
 object AppConfig {
-    var FIREBASE_DATABASE_URL: String = ""
-        get() = field.ifBlank { SERVER_URL }
-        set(value) { field = value }
+    const val FIREBASE_PROJECT_ID = "kkaeum-8ba14"
+    const val FIREBASE_API_KEY = "AIzaSyCoE3j-NuTSOLkPgDXY6PI3ajtdsh1qVoA"
 
-    var SERVER_URL: String = ""
+    /** 공유 문제가 저장되는 Firestore 컬렉션 이름 (보안 규칙의 match /questions/{docId} 와 같아야 한다) */
+    const val SHARED_COLLECTION = "questions"
+
+    val FIRESTORE_DOCUMENTS_URL: String
+        get() = "https://firestore.googleapis.com/v1/projects/$FIREBASE_PROJECT_ID/databases/(default)/documents"
 }
 
 data class SharedProblem(
@@ -38,48 +43,122 @@ data class SharedProblem(
     val correctAnswer: String = ""
 )
 
-object SharedProblemsRepository {
+/**
+ * Firebase 익명 로그인 (REST).
+ * 보안 규칙이 request.auth != null 을 요구하므로, 요청마다 여기서 받은 ID 토큰을 붙인다.
+ * 토큰은 1시간 동안 유효하고, 만료되면 refreshToken 으로 다시 받는다.
+ *
+ * refreshToken 을 기기(SharedPreferences)에 저장해 두어서, 앱을 껐다 켜도 같은 익명 사용자를 계속 쓴다.
+ * (refreshToken 만 있으면 같은 사용자의 새 ID 토큰을 받을 수 있다)
+ * 백그라운드 스레드에서만 호출해야 한다.
+ */
+private object AnonymousAuth {
+    private const val PREFS_NAME = "firebase_auth"
+    private const val KEY_REFRESH_TOKEN = "refresh_token"
 
-    private val categoryLabels = mapOf(
-        "focus" to "집중력",
-        "mixed" to "영어 종합 문제",
-        "quick" to "빠른 영어 문제"
-    )
-    private val difficultyLabels = mapOf(
-        "easy" to "쉬움",
-        "hard" to "어려움",
-        "normal" to "보통"
-    )
+    private var prefs: SharedPreferences? = null
+    private var idToken: String? = null
+    private var refreshToken: String? = null
+    private var expiresAtMillis: Long = 0
 
-    /**
-     * 파이어베이스 Database에서 공유된 문제 목록을 가져온다 (GET /shared_problems.json).
-     * 파이어베이스 Realtime DB JSON 형식(Map 및 Array)과 일반 REST API 형식을 모두 자동 파싱합니다.
-     */
-    fun fetch(onResult: (List<SharedProblem>) -> Unit) {
-        val targetUrl = AppConfig.FIREBASE_DATABASE_URL.trimEnd('/')
-        if (targetUrl.isBlank()) {
-            onResult(emptyList())
-            return
+    /** 서버가 요청을 거절했을 때 (4xx/5xx). 네트워크 오류와 구분하려고 쓴다. */
+    class HttpError(val code: Int) : Exception("HTTP $code")
+
+    @Synchronized
+    fun init(context: Context) {
+        if (prefs != null) return
+        val p = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs = p
+        refreshToken = p.getString(KEY_REFRESH_TOKEN, null)
+    }
+
+    @Synchronized
+    fun token(): String {
+        val current = idToken
+        // 만료 1분 전이면 미리 새로 받는다
+        if (current != null && System.currentTimeMillis() < expiresAtMillis - 60_000) return current
+
+        val refresh = refreshToken
+        if (refresh != null) {
+            try {
+                val res = postJson(
+                    "https://securetoken.googleapis.com/v1/token?key=${AppConfig.FIREBASE_API_KEY}",
+                    JSONObject().put("grant_type", "refresh_token").put("refresh_token", refresh)
+                )
+                return save(res.getString("id_token"), res.getString("refresh_token"), res.getString("expires_in"))
+            } catch (e: HttpError) {
+                // 400번대 = 저장된 토큰이 더 이상 유효하지 않음(콘솔에서 사용자 삭제 등) → 아래에서 새 익명 계정을 만든다.
+                // 그 밖의 오류(인터넷 끊김, 서버 오류)는 그대로 실패시켜서, 멀쩡한 계정을 버리지 않게 한다.
+                if (e.code !in 400..499) throw e
+            }
         }
 
-        val mainHandler = Handler(Looper.getMainLooper())
+        val res = postJson(
+            "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${AppConfig.FIREBASE_API_KEY}",
+            JSONObject().put("returnSecureToken", true)
+        )
+        return save(res.getString("idToken"), res.getString("refreshToken"), res.getString("expiresIn"))
+    }
 
+    private fun save(id: String, refresh: String, expiresInSeconds: String): String {
+        idToken = id
+        refreshToken = refresh
+        expiresAtMillis = System.currentTimeMillis() + (expiresInSeconds.toLongOrNull() ?: 3600) * 1000
+        prefs?.edit()?.putString(KEY_REFRESH_TOKEN, refresh)?.apply()
+        return id
+    }
+
+    private fun postJson(url: String, body: JSONObject): JSONObject {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8000
+            readTimeout = 8000
+            requestMethod = "POST"
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+        }
+        try {
+            OutputStreamWriter(connection.outputStream, "UTF-8").use { it.write(body.toString()) }
+            if (connection.responseCode !in 200..299) throw HttpError(connection.responseCode)
+            return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
+
+object SharedProblemsRepository {
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** 앱 시작 시 한 번 호출한다. 저장해 둔 익명 사용자 정보를 불러온다. */
+    fun init(context: Context) {
+        AnonymousAuth.init(context)
+    }
+
+    /**
+     * Firestore 의 questions 컬렉션에서 공유된 문제 목록을 최신순으로 가져온다.
+     * GET .../documents/questions?orderBy=createdAt desc
+     */
+    fun fetch(onResult: (List<SharedProblem>) -> Unit) {
         Thread {
             val result = try {
-                val fullUrl = if (targetUrl.endsWith(".json")) targetUrl else "$targetUrl/shared_problems.json"
-                val connection = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
+                val token = AnonymousAuth.token()
+                val orderBy = URLEncoder.encode("createdAt desc", "UTF-8")
+                val url = "${AppConfig.FIRESTORE_DOCUMENTS_URL}/${AppConfig.SHARED_COLLECTION}" +
+                    "?pageSize=100&orderBy=$orderBy"
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8000
                     readTimeout = 8000
                     requestMethod = "GET"
+                    setRequestProperty("Authorization", "Bearer $token")
                 }
-
                 val body = try {
-                    connection.inputStream.bufferedReader().use { it.readText() }
+                    if (connection.responseCode !in 200..299) null
+                    else connection.inputStream.bufferedReader().use { it.readText() }
                 } finally {
                     connection.disconnect()
                 }
-
-                parseFirebaseOrServerJson(body)
+                if (body == null) emptyList() else parseFirestoreList(body)
             } catch (e: Exception) {
                 emptyList()
             }
@@ -89,46 +168,54 @@ object SharedProblemsRepository {
     }
 
     /**
-     * 내가 등록한 영어 문제를 파이어베이스 Database에 업로드/공유한다 (POST /shared_problems.json).
+     * 내가 등록한 영어 문제를 Firestore 에 업로드/공유한다.
+     * 문서 ID 를 질문 문장으로 만들기 때문에, 같은 질문을 다시 올리면 새로 생기지 않고 덮어쓴다.
+     * (PATCH 는 문서가 없으면 만들고(create), 있으면 바꾼다(update). 규칙에서 둘 다 허용한다.)
+     *
+     * 보안 규칙이 받는 필드는 정확히 questionText, choiceA~C, correctAnswer, explanation, createdAt 뿐이다.
+     * 정답이 A/B/C 중 하나가 아니면 규칙에서 거절되므로 보내지 않고 바로 실패로 돌려준다.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun uploadToFirebase(
         question: Question,
-        authorName: String = "사용자",
+        authorName: String = "사용자", // 규칙이 작성자 필드를 허용하지 않아 저장하지 않는다
         onResult: (Boolean) -> Unit
     ) {
-        val targetUrl = AppConfig.FIREBASE_DATABASE_URL.trimEnd('/')
-        if (targetUrl.isBlank()) {
+        if (question.correctAnswer !in listOf("A", "B", "C") || question.questionText.isBlank()) {
             onResult(false)
             return
         }
 
-        val mainHandler = Handler(Looper.getMainLooper())
-
         Thread {
             val success = try {
-                val fullUrl = if (targetUrl.endsWith(".json")) targetUrl else "$targetUrl/shared_problems.json"
-                val connection = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
+                val token = AnonymousAuth.token()
+                val docId = documentIdFor(question.questionText)
+                val url = "${AppConfig.FIRESTORE_DOCUMENTS_URL}/${AppConfig.SHARED_COLLECTION}/$docId"
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8000
                     readTimeout = 8000
+                    // HttpURLConnection 은 PATCH 를 지원하지 않아서 POST + 헤더로 보낸다
                     requestMethod = "POST"
+                    setRequestProperty("X-HTTP-Method-Override", "PATCH")
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    setRequestProperty("Authorization", "Bearer $token")
                 }
 
-                val isoDate = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).format(Date())
-                val jsonPayload = JSONObject().apply {
-                    put("authorName", authorName.ifBlank { "익명" })
-                    put("problem", question.questionText)
-                    put("choiceA", question.choiceA)
-                    put("choiceB", question.choiceB)
-                    put("choiceC", question.choiceC)
-                    put("correctAnswer", question.correctAnswer)
-                    put("category", "TOEIC Part 2")
-                    put("difficulty", "보통")
-                    put("sharedAt", isoDate)
-                }.toString()
+                // Firestore 는 값마다 타입을 적어야 한다: { "필드": { "stringValue": "..." } }
+                val fields = JSONObject().apply {
+                    put("questionText", stringValue(question.questionText))
+                    put("choiceA", stringValue(question.choiceA))
+                    put("choiceB", stringValue(question.choiceB))
+                    put("choiceC", stringValue(question.choiceC))
+                    put("correctAnswer", stringValue(question.correctAnswer))
+                    put("explanation", stringValue(question.explanation))
+                    // 규칙: createdAt is number → 밀리초 정수로 보낸다 (integerValue 는 문자열로 적는다)
+                    put("createdAt", JSONObject().put("integerValue", System.currentTimeMillis().toString()))
+                }
+                val payload = JSONObject().put("fields", fields).toString()
 
-                OutputStreamWriter(connection.outputStream, "UTF-8").use { it.write(jsonPayload) }
+                OutputStreamWriter(connection.outputStream, "UTF-8").use { it.write(payload) }
 
                 val responseCode = connection.responseCode
                 connection.disconnect()
@@ -141,72 +228,52 @@ object SharedProblemsRepository {
         }.start()
     }
 
-    private fun parseFirebaseOrServerJson(jsonText: String): List<SharedProblem> {
-        val trimmed = jsonText.trim()
-        if (trimmed.isEmpty() || trimmed == "null") return emptyList()
+    private fun stringValue(value: String) = JSONObject().put("stringValue", value)
 
+    /** 질문 문장 → 항상 같은 문서 ID (SHA-256 앞 40글자) */
+    private fun documentIdFor(questionText: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(questionText.trim().toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+            .take(40)
+
+    /** Firestore 목록 응답 { "documents": [ { "name": ..., "fields": {...} } ] } 을 읽는다 */
+    private fun parseFirestoreList(jsonText: String): List<SharedProblem> {
+        val documents = JSONObject(jsonText).optJSONArray("documents") ?: return emptyList()
         val list = mutableListOf<SharedProblem>()
-
-        if (trimmed.startsWith("{")) {
-            val jsonObj = JSONObject(trimmed)
-            if (jsonObj.has("docs")) {
-                // Payload CMS / Custom Server REST
-                val docs = jsonObj.getJSONArray("docs")
-                for (i in 0 until docs.length()) {
-                    parseSingleObject(docs.getJSONObject(i), "doc_$i")?.let { list.add(it) }
-                }
-            } else {
-                // Firebase Realtime DB JSON Map: { "-N12345": { ... }, "-N67890": { ... } }
-                val keys = jsonObj.keys()
-                while (keys.hasNext()) {
-                    val key = keys.next()
-                    val childObj = jsonObj.optJSONObject(key)
-                    if (childObj != null) {
-                        parseSingleObject(childObj, key)?.let { list.add(it) }
-                    }
-                }
-            }
-        } else if (trimmed.startsWith("[")) {
-            // Firebase / REST JSON Array: [ { ... }, { ... } ]
-            val jsonArray = JSONArray(trimmed)
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.optJSONObject(i)
-                if (obj != null) {
-                    parseSingleObject(obj, "arr_$i")?.let { list.add(it) }
-                }
-            }
+        for (i in 0 until documents.length()) {
+            val doc = documents.optJSONObject(i) ?: continue
+            val id = doc.optString("name").substringAfterLast('/')
+            val fields = doc.optJSONObject("fields") ?: continue
+            parseFields(fields, id)?.let { list.add(it) }
         }
-
-        return list.reversed() // 최신 업로드 문제 순으로 정렬
+        return list
     }
 
-    private fun parseSingleObject(doc: JSONObject, defaultId: String): SharedProblem? {
-        val problem = doc.optString("problem")
+    private fun parseFields(fields: JSONObject, id: String): SharedProblem? {
+        fun str(name: String): String = fields.optJSONObject(name)?.optString("stringValue").orEmpty()
+
+        val problem = str("questionText")
         if (problem.isBlank()) return null
 
-        val category = doc.optString("category")
-        val difficulty = doc.optString("difficulty")
+        val createdAt = fields.optJSONObject("createdAt")?.let {
+            it.optString("integerValue").toLongOrNull() ?: it.optDouble("doubleValue").takeIf { d -> !d.isNaN() }?.toLong()
+        }
 
         return SharedProblem(
-            id = doc.optString("id", defaultId),
-            authorName = doc.optString("authorName", "익명"),
+            id = id,
+            authorName = "익명",
             problem = problem,
-            category = categoryLabels[category] ?: category.ifBlank { "TOEIC Part 2" },
-            difficulty = difficultyLabels[difficulty] ?: difficulty.ifBlank { "보통" },
-            sharedAt = formatDate(doc.optString("sharedAt")),
-            choiceA = doc.optString("choiceA"),
-            choiceB = doc.optString("choiceB"),
-            choiceC = doc.optString("choiceC"),
-            correctAnswer = doc.optString("correctAnswer")
+            category = "TOEIC Part 2",
+            difficulty = "보통",
+            sharedAt = createdAt?.let { formatDate(it) } ?: "",
+            choiceA = str("choiceA"),
+            choiceB = str("choiceB"),
+            choiceC = str("choiceC"),
+            correctAnswer = str("correctAnswer")
         )
     }
 
-    private fun formatDate(iso: String): String {
-        if (iso.isBlank()) return ""
-        val parts = iso.take(10).split("-")
-        if (parts.size != 3) return iso
-        val month = parts[1].toIntOrNull() ?: return iso
-        val day = parts[2].toIntOrNull() ?: return iso
-        return "${month}월 ${day}일"
-    }
+    private fun formatDate(millis: Long): String =
+        SimpleDateFormat("M월 d일", Locale.KOREA).format(Date(millis))
 }
