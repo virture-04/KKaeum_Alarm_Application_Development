@@ -36,7 +36,8 @@ fun AlarmsTab(
     state: AppState,
     onOpen: (Int) -> Unit,
     onAdd: () -> Unit,
-    onToggle: (Int) -> Unit
+    onToggle: (Int) -> Unit,
+    onToggleAll: (Boolean) -> Unit
 ) {
     // 켜져 있는 알람 중 가장 먼저 울릴 알람
     val next = state.alarms
@@ -55,8 +56,24 @@ fun AlarmsTab(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Pill("다음 알람", Color.White.copy(alpha = 0.15f), Color(0xFFDCF6EB), size = 11)
-            if (next != null) {
-                WakeToggle(active = true, onToggle = { onToggle(next.first.id) }, onDark = true)
+            // 마스터 스위치: 알람이 하나라도 켜져 있으면 켜짐. 누르면 저장된 모든 알람을 한꺼번에 끄거나 켠다.
+            // (알람이 모두 꺼져도 스위치는 사라지지 않고 꺼진 모양으로 남는다)
+            val anyOn = state.alarms.any { it.enabled }
+            val hasAlarms = state.alarms.isNotEmpty()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.alpha(if (hasAlarms) 1f else 0.45f)
+            ) {
+                WText(
+                    if (anyOn) "모든 알람 켜짐" else "모든 알람 꺼짐", 11,
+                    color = Color(0xFFDCF6EB), weight = FontWeight.Bold,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                WakeToggle(
+                    active = anyOn,
+                    onToggle = { if (hasAlarms) onToggleAll(!anyOn) },
+                    onDark = true
+                )
             }
         }
 
@@ -111,7 +128,9 @@ fun AlarmsTab(
     ) {
         SectionTitle(
             "나의 알람",
-            "${state.alarms.count { it.enabled }}개가 켜져 있어요",
+            state.alarms.count { it.enabled }.let { on ->
+                if (on == 0 && state.alarms.isNotEmpty()) "모든 알람이 꺼져 있어요" else "${on}개가 켜져 있어요"
+            },
             Modifier.weight(1f)
         )
         Box(Modifier.bouncyClickable(onClick = onAdd)) {

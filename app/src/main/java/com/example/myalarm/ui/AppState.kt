@@ -125,6 +125,30 @@ class AppState(private val appContext: Context) {
         persistAndSchedule(alarm)
     }
 
+    /** 마스터 스위치: 저장된 모든 알람을 한꺼번에 켜거나 끈다 */
+    /**
+     * 마스터 스위치.
+     * 끌 때: 지금 켜져 있는 알람들을 기억해 두고 모두 끈다.
+     * 켤 때: 끄기 직전에 켜져 있던 알람들만 다시 켠다. 기억된 알람이 없으면(지워졌거나 처음이면) 모두 켠다.
+     */
+    fun setAllEnabled(on: Boolean) {
+        val targetIds: Set<Int> = if (on) {
+            val remembered = AppStore.loadMasterRestoreIds(appContext)
+                .filter { id -> alarms.any { it.id == id } }.toSet()
+            remembered.ifEmpty { alarms.map { it.id }.toSet() }
+        } else {
+            AppStore.saveMasterRestoreIds(appContext, alarms.filter { it.enabled }.map { it.id }.toSet())
+            emptySet()
+        }
+        for (i in alarms.indices) {
+            val want = alarms[i].id in targetIds
+            if (alarms[i].enabled != want) alarms[i] = alarms[i].copy(enabled = want)
+        }
+        if (on) AppStore.saveMasterRestoreIds(appContext, emptySet())
+        AlarmScheduler.save(appContext, alarms.toList())
+        alarms.forEach { AlarmScheduler.scheduleNext(appContext, it) }
+    }
+
     fun toggle(id: Int) {
         val alarm = alarms.firstOrNull { it.id == id } ?: return
         update(alarm.copy(enabled = !alarm.enabled))

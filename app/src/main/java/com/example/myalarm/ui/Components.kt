@@ -81,6 +81,7 @@ fun WakeToggle(
     val track by animateColorAsState(
         when {
             active && onDark -> Color(0xFF8FDDB9)
+            onDark -> Color.White.copy(alpha = 0.22f)
             active -> WakeColors.Green
             else -> WakeColors.ToggleOff
         },

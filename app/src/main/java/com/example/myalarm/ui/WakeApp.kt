@@ -185,7 +185,11 @@ fun WakeApp(state: AppState) {
                                     state = state,
                                     onOpen = { selectedId = it },
                                     onAdd = { showAdd = true },
-                                    onToggle = { toggleAlarm(it) }
+                                    onToggle = { toggleAlarm(it) },
+                                    onToggleAll = { on ->
+                                        state.setAllEnabled(on)
+                                        if (on) ensureExactAlarmPermission(context)
+                                    }
                                 )
 
                                 1 -> ProblemsTab(

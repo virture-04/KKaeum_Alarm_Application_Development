@@ -31,6 +31,7 @@ object AppStore {
     private const val KEY_RECORDS = "records"
     private const val KEY_SUCCESS = "successDays"
     private const val KEY_GROUPS = "groups"
+    private const val KEY_MASTER_RESTORE = "masterRestoreIds"
     private const val MAX_RECORDS = 300
 
     private fun prefs(context: Context) =
@@ -106,6 +107,17 @@ object AppStore {
 
     fun loadSuccessDays(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_SUCCESS, emptySet())?.toSet() ?: emptySet()
+
+    // ---------- 마스터 스위치 ----------
+
+    /** 마스터 스위치로 모두 끄기 직전에 켜져 있던 알람 id 들 (다시 켤 때 이 알람들만 켠다) */
+    fun saveMasterRestoreIds(context: Context, ids: Set<Int>) {
+        prefs(context).edit().putStringSet(KEY_MASTER_RESTORE, ids.map { it.toString() }.toSet()).apply()
+    }
+
+    fun loadMasterRestoreIds(context: Context): Set<Int> =
+        prefs(context).getStringSet(KEY_MASTER_RESTORE, emptySet())
+            ?.mapNotNull { it.toIntOrNull() }?.toSet() ?: emptySet()
 
     // ---------- 알람 그룹 ----------
 
