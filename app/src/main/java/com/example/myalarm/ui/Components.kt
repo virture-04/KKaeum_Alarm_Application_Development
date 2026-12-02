@@ -74,10 +74,16 @@ fun WText(
 fun WakeToggle(
     active: Boolean,
     onToggle: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 초록 배경 위에 놓일 때: 켜진 색을 연한 민트로 하고 흰 테두리를 둘러 배경과 구분되게 한다 */
+    onDark: Boolean = false
 ) {
     val track by animateColorAsState(
-        if (active) WakeColors.Green else WakeColors.ToggleOff,
+        when {
+            active && onDark -> Color(0xFF8FDDB9)
+            active -> WakeColors.Green
+            else -> WakeColors.ToggleOff
+        },
         label = "toggleTrack"
     )
     val knob by animateDpAsState(
@@ -102,6 +108,7 @@ fun WakeToggle(
             .size(48.dp, 28.dp)
             .clip(CircleShape)
             .background(track)
+            .then(if (onDark) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape) else Modifier)
             .toggleable(
                 value = active,
                 role = Role.Switch,

@@ -61,7 +61,7 @@ fun SettingsTab(
         SettingRow(
             IconName.Book, WakeColors.BlueBg, WakeColors.Blue,
             "저장된 문제 모아보기",
-            "사진으로 등록한 문제 ${state.questions.size}개 · 틀렸던 문제 ${state.wrongProblems().size}개"
+            "저장한 문제 ${state.questions.size}개 · 틀렸던 문제 ${state.wrongProblems().size}개"
         ) { onOpenPanel(SettingsPanel.Problems) }
     }
 

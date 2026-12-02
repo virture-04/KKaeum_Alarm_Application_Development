@@ -84,6 +84,12 @@ fun AlarmDetail(
     }
 
     // ---- 시간 ----
+    var pickingTime by remember { mutableStateOf(false) }
+    if (pickingTime) {
+        WakeTimePickerDialog(alarm.hour, alarm.minute, onDismiss = { pickingTime = false }) { h, m ->
+            onChange(alarm.copy(hour = h, minute = m))
+        }
+    }
     DetailCard {
         CardHeader(IconName.Clock, WakeColors.Mint, WakeColors.Green, "알람 울릴 시간", "시간을 누르면 바로 변경할 수 있어요")
         Box(
@@ -93,11 +99,7 @@ fun AlarmDetail(
                 .clip(RoundedCornerShape(16.dp))
                 .background(WakeColors.Ivory)
                 .border(1.dp, Color(0xFFE2DDD3), RoundedCornerShape(16.dp))
-                .clickable {
-                    pickTime(context, alarm.hour, alarm.minute) { h, m ->
-                        onChange(alarm.copy(hour = h, minute = m))
-                    }
-                }
+                .clickable { pickingTime = true }
                 .padding(vertical = 16.dp),
             contentAlignment = Alignment.Center
         ) {

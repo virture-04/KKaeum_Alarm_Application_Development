@@ -56,7 +56,7 @@ fun AlarmsTab(
         ) {
             Pill("다음 알람", Color.White.copy(alpha = 0.15f), Color(0xFFDCF6EB), size = 11)
             if (next != null) {
-                WakeToggle(active = true, onToggle = { onToggle(next.first.id) })
+                WakeToggle(active = true, onToggle = { onToggle(next.first.id) }, onDark = true)
             }
         }
 

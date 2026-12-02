@@ -1,7 +1,6 @@
 package com.example.myalarm.ui
 
 import android.app.AlarmManager
-import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -89,17 +88,6 @@ fun ensureExactAlarmPermission(context: Context): Boolean {
         return false
     }
     return true
-}
-
-/** 오전/오후 선택 시간 선택창 */
-fun pickTime(context: Context, hour: Int, minute: Int, onPicked: (Int, Int) -> Unit) {
-    TimePickerDialog(
-        context,
-        { _, h, m -> onPicked(h, m) },
-        hour,
-        minute,
-        false
-    ).show()
 }
 
 @Composable

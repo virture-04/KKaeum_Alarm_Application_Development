@@ -1,9 +1,7 @@
 package com.example.myalarm.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +29,6 @@ import com.example.myalarm.Difficulty
 import com.example.myalarm.ProblemGenerator
 import com.example.myalarm.ProblemRecord
 import com.example.myalarm.SharedProblem
-import com.example.myalarm.data.Question
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -47,6 +44,10 @@ fun ProblemsTab(
     val todayKey = AppStore.dateKey(state.now)
 
     Spacer(Modifier.height(8.dp))
+
+    // ---- 맨 위: 내 문제 중 랜덤으로 하나 풀어보기 ----
+    Box(Modifier.riseIn()) { RandomPracticeCard(state, onPractice) }
+    Spacer(Modifier.height(28.dp))
 
     // ---- 1. 최근에 풀었던 문제 (오늘 아침 / 최근 풀이) ----
     SectionTitle("최근에 풀었던 문제", "오늘 아침 및 최근 도전했던 풀이 기록이에요")
@@ -160,27 +161,11 @@ fun ProblemsTab(
         }
     }
 
-    // ---- 3. 내가 등록한 영어 문제 (오늘 날짜별 폴더 그룹화) ----
-    Spacer(Modifier.height(28.dp))
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Bottom
-    ) {
-        SectionTitle(
-            "내가 등록한 영어 문제 폴더",
-            "날짜별 폴더로 깔끔하게 정리되어 있어요",
-            Modifier.weight(1f)
-        )
-        if (state.questions.isNotEmpty()) {
-            Pill("전체 ${state.questions.size}개", WakeColors.IvoryMuted, WakeColors.GreenDark)
-        }
-    }
+    // ---- 3. 내 문제를 골라 서버(공유 문제)에 한꺼번에 올리기 ----
     if (state.questions.isNotEmpty()) {
-        // 내 문제를 골라서 서버(공유 문제)에 한꺼번에 올리기 (버튼 위치는 나중에 옮길 수 있다)
         Row(
             Modifier
-                .padding(top = 12.dp)
+                .padding(top = 20.dp)
                 .bouncyClickable(onClick = onOpenUpload)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
@@ -203,59 +188,6 @@ fun ProblemsTab(
             WIcon(IconName.Chevron, 16.dp, WakeColors.Green)
         }
     }
-    Spacer(Modifier.height(14.dp))
-
-    if (state.questions.isEmpty()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .wakeCard(radius = 20.dp)
-                .padding(20.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(IconName.Camera, WakeColors.Mint, WakeColors.Green, size = 44.dp, iconSize = 22.dp)
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(start = 14.dp)
-                ) {
-                    WText("등록된 문제집 사진이 없어요", 14, weight = FontWeight.ExtraBold)
-                    WText(
-                        "하단 중앙의 카메라 버튼을 눌러 교재나 문제집을 촬영하면 날짜별 폴더로 자동 정리돼요!",
-                        11, color = WakeColors.Subtle, lineHeight = 18.sp,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-            }
-        }
-    } else {
-        val dateFormat = remember {
-            SimpleDateFormat("M월 d일 (EEEE)", Locale.KOREAN).apply {
-                timeZone = AlarmScheduler.koreaTimeZone
-            }
-        }
-        val todayStr = remember(state.now) { dateFormat.format(Date(state.now)) }
-
-        val grouped = remember(state.questions) {
-            state.questions.groupBy { q -> dateFormat.format(Date(q.createdAt)) }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            grouped.entries.forEachIndexed { i, (dateStr, questionsInDate) ->
-                Box(Modifier.riseIn(delayMillis = 200 + i * 60)) { DateQuestionFolder(
-                    dateStr = dateStr,
-                    isToday = dateStr == todayStr,
-                    questions = questionsInDate,
-                    onSetAnswer = { id, ans -> state.setQuestionAnswer(id, ans) },
-                    onDelete = { id -> state.deleteQuestion(id) }
-                ) }
-            }
-        }
-    }
-
-    // ---- 맨 아래: 내 문제 중 랜덤으로 하나 풀어보기 ----
-    Spacer(Modifier.height(28.dp))
-    RandomPracticeCard(state, onPractice)
 }
 
 /** 저장된 문제 중 하나를 무작위로 골라 바로 풀어 본다. 누를 때마다 다른 문제가 나온다. */
@@ -264,31 +196,29 @@ private fun RandomPracticeCard(state: AppState, onPractice: (PracticeConfig) -> 
     val pool = remember(state.questions) { ProblemGenerator.savedPool(state.questions) }
     var lastText by remember { mutableStateOf<String?>(null) }
 
-    Column(
+    Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(WakeColors.Deep)
-            .padding(22.dp)
+            .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(IconName.Target, Color.White.copy(alpha = 0.1f), Color(0xFF7CE0B7), size = 40.dp, iconSize = 20.dp)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp)
-            ) {
-                WText("랜덤 문제 한 판!", 17, color = Color.White, weight = FontWeight.ExtraBold)
-                WText(
-                    if (pool.isEmpty()) "정답이 정해진 문제를 저장하면 도전할 수 있어요"
-                    else "저장한 문제 ${pool.size}개 중 하나가 무작위로 나와요",
-                    11, color = WakeColors.LightMint, modifier = Modifier.padding(top = 3.dp)
-                )
-            }
+        IconBadge(IconName.Target, Color.White.copy(alpha = 0.1f), Color(0xFF7CE0B7), size = 40.dp, iconSize = 20.dp)
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp)
+        ) {
+            WText("랜덤 문제 한 판!", 15, color = Color.White, weight = FontWeight.ExtraBold)
+            WText(
+                if (pool.isEmpty()) "정답 있는 문제를 저장하면 열려요"
+                else "저장한 문제 ${pool.size}개 중 무작위 한 문제",
+                11, color = WakeColors.LightMint, modifier = Modifier.padding(top = 3.dp)
+            )
         }
         Box(
             Modifier
-                .padding(top = 16.dp)
                 .bouncyClickable(enabled = pool.isNotEmpty()) {
                     // 가능하면 방금 풀었던 문제는 피해서 고른다
                     val pick = pool.filter { it.text != lastText }.ifEmpty { pool }.random()
@@ -302,98 +232,16 @@ private fun RandomPracticeCard(state: AppState, onPractice: (PracticeConfig) -> 
                         )
                     )
                 }
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(if (pool.isEmpty()) Color.White.copy(alpha = 0.15f) else WakeColors.GreenBright)
-                .padding(vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             WText(
-                "랜덤으로 풀어보기", 14,
+                "풀어보기", 13,
                 color = if (pool.isEmpty()) WakeColors.LightMint else Color.White,
                 weight = FontWeight.ExtraBold
             )
-        }
-    }
-}
-
-@Composable
-private fun DateQuestionFolder(
-    dateStr: String,
-    isToday: Boolean,
-    questions: List<Question>,
-    onSetAnswer: (Long, String) -> Unit,
-    onDelete: (Long) -> Unit
-) {
-    var expanded by remember(dateStr) { mutableStateOf(isToday) }
-    val unanswered = questions.count { it.correctAnswer.isEmpty() }
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .wakeCard(radius = 22.dp)
-    ) {
-        Row(
-            Modifier
-                .bouncyClickable { expanded = !expanded }
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(
-                    icon = IconName.Book,
-                    background = if (isToday) WakeColors.Mint else WakeColors.IvoryMuted,
-                    tint = if (isToday) WakeColors.Green else WakeColors.Subtle,
-                    size = 40.dp, iconSize = 20.dp
-                )
-                Column(Modifier.padding(start = 12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        WText(
-                            text = if (isToday) "오늘 ($dateStr)" else dateStr,
-                            size = 15,
-                            weight = FontWeight.ExtraBold
-                        )
-                        if (isToday) {
-                            Pill("오늘 등록", WakeColors.Mint, WakeColors.GreenDark)
-                        }
-                    }
-                    WText(
-                        text = "총 ${questions.size}개 문제" + if (unanswered > 0) " · 정답 미입력 ${unanswered}개" else " · 정답 입력 완료",
-                        size = 11,
-                        color = if (unanswered > 0) WakeColors.Amber else WakeColors.Muted,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-            }
-
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(WakeColors.Ivory)
-                    .padding(8.dp)
-            ) {
-                WIcon(IconName.Chevron, 16.dp, WakeColors.Subtle)
-            }
-        }
-
-        AnimatedVisibility(visible = expanded) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp)
-                    .padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                questions.forEach { question ->
-                    QuestionCard(
-                        question = question,
-                        onSetAnswer = { ans -> onSetAnswer(question.id, ans) },
-                        onDelete = { onDelete(question.id) }
-                    )
-                }
-            }
         }
     }
 }
@@ -441,7 +289,7 @@ private fun RecentProblemItem(record: ProblemRecord, todayKey: String) {
 }
 
 /** 문제 탭에 바로 보여 줄 공유 문제 개수 */
-private const val SHARED_PREVIEW_COUNT = 5
+private const val SHARED_PREVIEW_COUNT = 2
 
 @Composable
 fun SharedProblemCard(

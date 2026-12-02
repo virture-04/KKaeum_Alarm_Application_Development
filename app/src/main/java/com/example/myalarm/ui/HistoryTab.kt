@@ -60,7 +60,16 @@ fun HistoryTab(state: AppState) {
         streakCal.add(Calendar.DAY_OF_YEAR, -1)
     }
 
-    val successRate = if (today == 0) 0 else successDaysInMonth.size * 100 / today
+    // 성공률 = 한 번에 끈 날 ÷ 이번 달에 앱을 쓰기 시작한 날부터 오늘까지의 날 수
+    // (1일부터 세면, 이번 달 중간에 처음 쓴 사람은 첫날 성공해도 성공률이 낮게 나온다)
+    val firstActiveDay = (
+        successDaysInMonth +
+            state.records.map { it.dateKey }
+                .filter { it.startsWith(monthPrefix) }
+                .mapNotNull { it.takeLast(2).toIntOrNull() }
+        ).minOrNull()
+    val activeDays = if (firstActiveDay == null) 0 else today - firstActiveDay + 1
+    val successRate = if (activeDays <= 0) 0 else (successDaysInMonth.size * 100 / activeDays).coerceAtMost(100)
 
     val thirtyDaysAgo = state.now - 30L * 24 * 60 * 60 * 1000
     val recent = state.records.filter { it.timestamp >= thirtyDaysAgo }

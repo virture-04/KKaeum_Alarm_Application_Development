@@ -30,8 +30,16 @@ object AlarmRing {
     const val EXTRA_ALARM_ID = "ringAlarmId"
 
     /** 메인 화면을 열고 문제 창을 띄우는 PendingIntent (full-screen intent 와 알림 누르기에 같이 쓴다) */
-    fun pendingIntent(context: Context, alarmId: Int): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java).apply {
+    /**
+     * 앱 화면이 지금 사용자에게 보이고 있는가. MainActivity 의 onStart/onStop 에서 바꾼다.
+     * 보이고 있으면 알람이 울릴 때 알림을 띄우지 않고 바로 문제 화면을 연다.
+     */
+    @Volatile
+    var appVisible = false
+
+    /** 알람 문제 화면(메인 화면 위의 문제 창)을 여는 인텐트 */
+    fun ringIntent(context: Context, alarmId: Int): Intent =
+        Intent(context, MainActivity::class.java).apply {
             putExtra(EXTRA_ALARM_ID, alarmId)
             // 이미 메인 화면이 열려 있으면 새로 만들지 않고 onNewIntent 로 받는다
             addFlags(
@@ -40,10 +48,12 @@ object AlarmRing {
                         Intent.FLAG_ACTIVITY_SINGLE_TOP
             )
         }
+
+    fun pendingIntent(context: Context, alarmId: Int): PendingIntent {
         return PendingIntent.getActivity(
             context,
             alarmId + 40000,
-            intent,
+            ringIntent(context, alarmId),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }

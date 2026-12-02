@@ -98,6 +98,16 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    override fun onStart() {
+        super.onStart()
+        AlarmRing.appVisible = true
+    }
+
+    override fun onStop() {
+        AlarmRing.appVisible = false
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         // 알람 화면에서 문제를 푼 기록이나 권한 변경을 다시 읽고, 알람 예약도 최신으로 맞춘다

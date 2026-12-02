@@ -72,9 +72,19 @@ class AlarmSoundService : Service() {
         val volume = AlarmScheduler.load(this)
             .find { it.id == alarmId }?.volume ?: 70
 
+        // 앱 화면을 보고 있는 중이면: 알림은 조용하게 두고 바로 문제 화면을 연다
+        val inApp = AlarmRing.appVisible
         // 소리 나는 알람 알림을 이 서비스의 포그라운드 알림으로 띄운다. (알람 알림은 이것 하나뿐)
         // 앱이 백그라운드에 있는 동안에는 이 알림의 소리(시스템이 재생)로 울린다.
-        goForeground(AlarmRing.buildNotification(this, alarmId, loud = true))
+        goForeground(AlarmRing.buildNotification(this, alarmId, loud = !inApp))
+        if (inApp) {
+            try {
+                startActivity(AlarmRing.ringIntent(this, alarmId))
+            } catch (e: Exception) {
+                // 화면을 못 열면 평소처럼 소리 나는 알림으로 알린다
+                AlarmRing.postRingNotification(this, alarmId)
+            }
+        }
 
         startPlayback(volume / 100f)
 

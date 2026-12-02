@@ -275,10 +275,17 @@ fun AddAlarmDialog(
         ) {
             WText("새 알람", 20, weight = FontWeight.ExtraBold)
 
+            var pickingTime by remember { mutableStateOf(false) }
+            if (pickingTime) {
+                WakeTimePickerDialog(hour, minute, onDismiss = { pickingTime = false }) { h, m ->
+                    hour = h; minute = m
+                }
+            }
+
             Box(
                 Modifier
                     .padding(top = 20.dp)
-                    .bouncyClickable { pickTime(context, hour, minute) { h, m -> hour = h; minute = m } }
+                    .bouncyClickable { pickingTime = true }
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(WakeColors.Ivory)
@@ -518,6 +525,35 @@ private fun UploadPanel(state: AppState, onDismiss: () -> Unit) {
         12, color = WakeColors.Subtle, lineHeight = 19.sp
     )
 
+    // 올리기 버튼은 목록 위에 둔다 (문제가 많아도 바로 누를 수 있게)
+    result?.let {
+        WText(
+            it, 13, color = if (it.contains("실패")) WakeColors.RedDark else WakeColors.GreenDark,
+            weight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp)
+        )
+    }
+
+    BigButton(
+        text = when {
+            uploading -> "올리는 중..."
+            selected.isEmpty() -> "올릴 문제를 골라 주세요"
+            else -> "${selected.size}개 서버에 올리기"
+        },
+        onClick = {
+            uploading = true
+            result = null
+            val targets = ready.filter { it.id in selected }
+            state.uploadQuestions(targets) { ok, failed ->
+                uploading = false
+                result = if (failed == 0) "${ok}개를 서버에 올렸어요!"
+                else "${ok}개 성공, ${failed}개 실패했어요. 인터넷 연결을 확인하고 다시 시도해 주세요."
+                if (failed == 0) selected = emptySet()
+            }
+        },
+        enabled = !uploading && selected.isNotEmpty(),
+        modifier = Modifier.padding(top = 16.dp)
+    )
+
     if (ready.isNotEmpty()) {
         Row(
             Modifier
@@ -558,33 +594,6 @@ private fun UploadPanel(state: AppState, onDismiss: () -> Unit) {
         }
     }
 
-    result?.let {
-        WText(
-            it, 13, color = if (it.contains("실패")) WakeColors.RedDark else WakeColors.GreenDark,
-            weight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp)
-        )
-    }
-
-    BigButton(
-        text = when {
-            uploading -> "올리는 중..."
-            selected.isEmpty() -> "올릴 문제를 골라 주세요"
-            else -> "${selected.size}개 서버에 올리기"
-        },
-        onClick = {
-            uploading = true
-            result = null
-            val targets = ready.filter { it.id in selected }
-            state.uploadQuestions(targets) { ok, failed ->
-                uploading = false
-                result = if (failed == 0) "${ok}개를 서버에 올렸어요!"
-                else "${ok}개 성공, ${failed}개 실패했어요. 인터넷 연결을 확인하고 다시 시도해 주세요."
-                if (failed == 0) selected = emptySet()
-            }
-        },
-        enabled = !uploading && selected.isNotEmpty(),
-        modifier = Modifier.padding(top = 16.dp)
-    )
 }
 
 @Composable
@@ -820,7 +829,7 @@ private fun SavedProblemsPanel(state: AppState) {
 
     if (state.questions.isNotEmpty()) {
         WText(
-            "사진으로 등록한 문제 ${state.questions.size}개", 12, color = WakeColors.Muted,
+            "내가 저장한 문제 ${state.questions.size}개", 12, color = WakeColors.Muted,
             weight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 10.dp)
         )
         state.questions.forEach { question ->
