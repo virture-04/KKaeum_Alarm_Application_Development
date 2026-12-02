@@ -13,6 +13,8 @@ import com.example.myalarm.AlarmScheduler
 import com.example.myalarm.AppStore
 import com.example.myalarm.ProblemRecord
 import com.example.myalarm.SHARED_IMPORT_PREFIX
+import com.example.myalarm.questionKey
+import com.example.myalarm.uploadBlockReason
 import com.example.myalarm.SharedProblem
 import com.example.myalarm.SharedProblemsRepository
 import com.example.myalarm.data.AppDatabase
@@ -209,13 +211,37 @@ class AppState(private val appContext: Context) {
         }
     }
 
-    /** 내가 등록한 문제 1개를 파이어베이스 DB로 공유 업로드한다 */
-    fun uploadQuestionToFirebase(question: Question, onResult: (Boolean) -> Unit) {
-        SharedProblemsRepository.uploadToFirebase(question, "사용자") { success ->
-            if (success) {
+    /** 이 문제가 이미 서버(공유 문제)에 올라가 있는지 */
+    fun isOnServer(question: Question): Boolean {
+        val key = questionKey(question.questionText)
+        return sharedProblems.any { questionKey(it.problem) == key }
+    }
+
+    /**
+     * 고른 문제들을 서버에 한꺼번에 올린다. 다 끝나면 onDone(성공 개수, 실패 개수).
+     * 올릴 수 없는 문제(정답/해설 없음 등)는 보내지 않고 실패로 센다.
+     */
+    fun uploadQuestions(questions: List<Question>, onDone: (ok: Int, failed: Int) -> Unit) {
+        if (questions.isEmpty()) {
+            onDone(0, 0)
+            return
+        }
+        var ok = 0
+        var failed = 0
+        // 결과는 메인 스레드에서 하나씩 돌아온다
+        fun finishOne(success: Boolean) {
+            if (success) ok++ else failed++
+            if (ok + failed == questions.size) {
                 refreshSharedProblems()
+                onDone(ok, failed)
             }
-            onResult(success)
+        }
+        questions.forEach { q ->
+            if (q.uploadBlockReason() != null) {
+                finishOne(false)
+            } else {
+                SharedProblemsRepository.uploadToFirebase(q, "사용자") { finishOne(it) }
+            }
         }
     }
 

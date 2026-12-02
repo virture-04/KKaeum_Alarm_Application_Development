@@ -229,7 +229,8 @@ object SharedProblemsRepository {
         authorName: String = "사용자", // 규칙이 작성자 필드를 허용하지 않아 저장하지 않는다
         onResult: (Boolean) -> Unit
     ) {
-        if (question.correctAnswer !in listOf("A", "B", "C") || question.questionText.isBlank()) {
+        val answer = question.correctAnswer.trim().uppercase()
+        if (answer !in listOf("A", "B", "C") || question.questionText.isBlank()) {
             onResult(false)
             return
         }
@@ -252,11 +253,11 @@ object SharedProblemsRepository {
 
                 // Firestore 는 값마다 타입을 적어야 한다: { "필드": { "stringValue": "..." } }
                 val fields = JSONObject().apply {
-                    put("questionText", stringValue(question.questionText))
+                    put("questionText", stringValue(question.questionText.trim()))
                     put("choiceA", stringValue(question.choiceA))
                     put("choiceB", stringValue(question.choiceB))
                     put("choiceC", stringValue(question.choiceC))
-                    put("correctAnswer", stringValue(question.correctAnswer))
+                    put("correctAnswer", stringValue(answer))
                     put("explanation", stringValue(question.explanation))
                     // 규칙: createdAt is number → 밀리초 정수로 보낸다 (integerValue 는 문자열로 적는다)
                     put("createdAt", JSONObject().put("integerValue", System.currentTimeMillis().toString()))

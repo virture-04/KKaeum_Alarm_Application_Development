@@ -64,7 +64,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class SettingsPanel { Permissions, Groups, Problems }
+enum class SettingsPanel { Permissions, Groups, Problems, Upload, Shared }
 
 /** 문제 연습 설정 (문제 탭에서 시작) */
 data class PracticeConfig(
@@ -202,8 +202,10 @@ fun WakeApp(state: AppState) {
 
                                 1 -> ProblemsTab(
                                     state = state,
-                                    onPractice = { practice = it },
-                                    onOpenSaved = { panel = SettingsPanel.Problems }
+                                    onOpenSaved = { panel = SettingsPanel.Problems },
+                                    onOpenUpload = { panel = SettingsPanel.Upload },
+                                    onOpenShared = { panel = SettingsPanel.Shared },
+                                    onPractice = { practice = it }
                                 )
 
                                 2 -> HistoryTab(state)

@@ -28,10 +28,10 @@ import androidx.compose.ui.unit.sp
 import com.example.myalarm.AlarmScheduler
 import com.example.myalarm.AppStore
 import com.example.myalarm.Difficulty
+import com.example.myalarm.ProblemGenerator
 import com.example.myalarm.ProblemRecord
 import com.example.myalarm.SharedProblem
 import com.example.myalarm.data.Question
-import com.example.myalarm.toProblem
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -39,8 +39,10 @@ import java.util.Locale
 @Composable
 fun ProblemsTab(
     state: AppState,
-    onPractice: (PracticeConfig) -> Unit,
-    onOpenSaved: () -> Unit
+    onOpenSaved: () -> Unit,
+    onOpenUpload: () -> Unit,
+    onOpenShared: () -> Unit,
+    onPractice: (PracticeConfig) -> Unit
 ) {
     val todayKey = AppStore.dateKey(state.now)
 
@@ -127,23 +129,33 @@ fun ProblemsTab(
             )
         }
     } else {
+        // 문제 탭에는 최신 공유 문제 몇 개만 보여 주고, 나머지는 "더 보기" 화면에서 본다
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            state.sharedProblems.forEachIndexed { i, shared ->
+            state.sharedProblems.take(SHARED_PREVIEW_COUNT).forEachIndexed { i, shared ->
                 Box(Modifier.riseIn(delayMillis = 120 + i * 60)) { SharedProblemCard(
                     shared = shared,
                     isAlreadySaved = state.questions.any { it.questionText == shared.problem },
-                    onTrySingle = {
-                        onPractice(
-                            PracticeConfig(
-                                title = "${shared.authorName}님의 공유 문제",
-                                difficulty = Difficulty.NORMAL,
-                                count = 1,
-                                customProblems = listOf(shared.toProblem())
-                            )
-                        )
-                    },
                     onImport = { state.importSharedProblem(shared) }
                 ) }
+            }
+        }
+        val more = state.sharedProblems.size - SHARED_PREVIEW_COUNT
+        if (more > 0) {
+            Box(
+                Modifier
+                    .padding(top = 12.dp)
+                    .bouncyClickable(onClick = onOpenShared)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White)
+                    .border(1.dp, WakeColors.Border, RoundedCornerShape(14.dp))
+                    .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                WText(
+                    "공유 문제 더 보기 (+${more}개)", 13,
+                    color = WakeColors.GreenDark, weight = FontWeight.ExtraBold
+                )
             }
         }
     }
@@ -162,6 +174,33 @@ fun ProblemsTab(
         )
         if (state.questions.isNotEmpty()) {
             Pill("전체 ${state.questions.size}개", WakeColors.IvoryMuted, WakeColors.GreenDark)
+        }
+    }
+    if (state.questions.isNotEmpty()) {
+        // 내 문제를 골라서 서버(공유 문제)에 한꺼번에 올리기 (버튼 위치는 나중에 옮길 수 있다)
+        Row(
+            Modifier
+                .padding(top = 12.dp)
+                .bouncyClickable(onClick = onOpenUpload)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(WakeColors.Mint)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            WIcon(IconName.Sparkle, 18.dp, WakeColors.Green)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp)
+            ) {
+                WText("내 문제 서버에 올리기", 13, color = WakeColors.GreenDark, weight = FontWeight.ExtraBold)
+                WText(
+                    "정답과 해설까지 등록된 문제를 골라 한 번에 공유해요", 11,
+                    color = WakeColors.Subtle, modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            WIcon(IconName.Chevron, 16.dp, WakeColors.Green)
         }
     }
     Spacer(Modifier.height(14.dp))
@@ -208,10 +247,72 @@ fun ProblemsTab(
                     isToday = dateStr == todayStr,
                     questions = questionsInDate,
                     onSetAnswer = { id, ans -> state.setQuestionAnswer(id, ans) },
-                    onDelete = { id -> state.deleteQuestion(id) },
-                    onShareToFirebase = { q -> state.uploadQuestionToFirebase(q) { } }
+                    onDelete = { id -> state.deleteQuestion(id) }
                 ) }
             }
+        }
+    }
+
+    // ---- 맨 아래: 내 문제 중 랜덤으로 하나 풀어보기 ----
+    Spacer(Modifier.height(28.dp))
+    RandomPracticeCard(state, onPractice)
+}
+
+/** 저장된 문제 중 하나를 무작위로 골라 바로 풀어 본다. 누를 때마다 다른 문제가 나온다. */
+@Composable
+private fun RandomPracticeCard(state: AppState, onPractice: (PracticeConfig) -> Unit) {
+    val pool = remember(state.questions) { ProblemGenerator.savedPool(state.questions) }
+    var lastText by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(WakeColors.Deep)
+            .padding(22.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(IconName.Target, Color.White.copy(alpha = 0.1f), Color(0xFF7CE0B7), size = 40.dp, iconSize = 20.dp)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp)
+            ) {
+                WText("랜덤 문제 한 판!", 17, color = Color.White, weight = FontWeight.ExtraBold)
+                WText(
+                    if (pool.isEmpty()) "정답이 정해진 문제를 저장하면 도전할 수 있어요"
+                    else "저장한 문제 ${pool.size}개 중 하나가 무작위로 나와요",
+                    11, color = WakeColors.LightMint, modifier = Modifier.padding(top = 3.dp)
+                )
+            }
+        }
+        Box(
+            Modifier
+                .padding(top = 16.dp)
+                .bouncyClickable(enabled = pool.isNotEmpty()) {
+                    // 가능하면 방금 풀었던 문제는 피해서 고른다
+                    val pick = pool.filter { it.text != lastText }.ifEmpty { pool }.random()
+                    lastText = pick.text
+                    onPractice(
+                        PracticeConfig(
+                            title = "랜덤 문제",
+                            difficulty = Difficulty.NORMAL,
+                            count = 1,
+                            customProblems = listOf(pick)
+                        )
+                    )
+                }
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (pool.isEmpty()) Color.White.copy(alpha = 0.15f) else WakeColors.GreenBright)
+                .padding(vertical = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            WText(
+                "랜덤으로 풀어보기", 14,
+                color = if (pool.isEmpty()) WakeColors.LightMint else Color.White,
+                weight = FontWeight.ExtraBold
+            )
         }
     }
 }
@@ -222,8 +323,7 @@ private fun DateQuestionFolder(
     isToday: Boolean,
     questions: List<Question>,
     onSetAnswer: (Long, String) -> Unit,
-    onDelete: (Long) -> Unit,
-    onShareToFirebase: (Question) -> Unit
+    onDelete: (Long) -> Unit
 ) {
     var expanded by remember(dateStr) { mutableStateOf(isToday) }
     val unanswered = questions.count { it.correctAnswer.isEmpty() }
@@ -290,8 +390,7 @@ private fun DateQuestionFolder(
                     QuestionCard(
                         question = question,
                         onSetAnswer = { ans -> onSetAnswer(question.id, ans) },
-                        onDelete = { onDelete(question.id) },
-                        onShareToFirebase = { onShareToFirebase(question) }
+                        onDelete = { onDelete(question.id) }
                     )
                 }
             }
@@ -341,17 +440,20 @@ private fun RecentProblemItem(record: ProblemRecord, todayKey: String) {
     }
 }
 
+/** 문제 탭에 바로 보여 줄 공유 문제 개수 */
+private const val SHARED_PREVIEW_COUNT = 5
+
 @Composable
-private fun SharedProblemCard(
+fun SharedProblemCard(
     shared: SharedProblem,
     isAlreadySaved: Boolean,
-    onTrySingle: () -> Unit,
-    onImport: () -> Unit
+    onImport: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var imported by remember(isAlreadySaved) { mutableStateOf(isAlreadySaved) }
 
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .wakeCard(radius = 20.dp)
             .padding(16.dp)
@@ -396,18 +498,6 @@ private fun SharedProblemCard(
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
-                Modifier
-                    .bouncyClickable(onClick = onTrySingle)
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(WakeColors.Mint)
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                WText("풀어보기", 12, color = WakeColors.GreenDark, weight = FontWeight.Bold)
-            }
-
             Box(
                 Modifier
                     .bouncyClickable(enabled = !imported) {

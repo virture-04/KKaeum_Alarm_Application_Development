@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.animation.AccelerateInterpolator
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +34,7 @@ class MainActivity : AppCompatActivity() {
 
         TimeZone.setDefault(AlarmScheduler.koreaTimeZone)
         enableEdgeToEdge()
+        playSplashExitAnimation()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
@@ -50,6 +52,28 @@ class MainActivity : AppCompatActivity() {
             WakeTheme {
                 WakeApp(state)
             }
+        }
+    }
+
+    /**
+     * 스플래시 화면이 사라질 때: 아이콘은 살짝 커지고, 화면 전체는 서서히 투명해지며 앱 화면이 드러난다.
+     * (아이콘 자체의 움직임은 res/drawable/splash_icon_animated.xml, 안드로이드 12 이상에서만 동작)
+     */
+    private fun playSplashExitAnimation() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        splashScreen.setOnExitAnimationListener { splashView ->
+            splashView.iconView?.animate()
+                ?.scaleX(1.25f)
+                ?.scaleY(1.25f)
+                ?.setDuration(220L)
+                ?.setInterpolator(AccelerateInterpolator())
+                ?.start()
+            splashView.animate()
+                .alpha(0f)
+                .setDuration(220L)
+                .setInterpolator(AccelerateInterpolator())
+                .withEndAction { splashView.remove() }
+                .start()
         }
     }
 

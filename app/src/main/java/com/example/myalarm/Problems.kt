@@ -57,6 +57,22 @@ fun Question.isPlayable(): Boolean {
     return questionText.isNotBlank() && answerChoice.isNotBlank()
 }
 
+/**
+ * 서버(공유 문제)에 올릴 수 없는 이유. 올릴 수 있으면 null.
+ * 정상 등록된 문제 = 문제 문장 + 보기 A/B/C + 정답 + 해설이 모두 있는 문제.
+ * 서버에서 가져와 저장한 문제는 이미 서버에 있으므로 다시 올리지 않는다.
+ */
+fun Question.uploadBlockReason(): String? = when {
+    explanation.startsWith(SHARED_IMPORT_PREFIX) -> "서버에서 가져온 문제"
+    questionText.isBlank() || choiceA.isBlank() || choiceB.isBlank() || choiceC.isBlank() -> "보기 빠짐"
+    !isPlayable() -> "정답 미입력"
+    explanation.isBlank() -> "해설 없음"
+    else -> null
+}
+
+/** 같은 질문인지 비교할 때 쓰는 열쇠: 공백 정리 + 소문자 */
+fun questionKey(text: String): String = text.trim().replace(Regex("\\s+"), " ").lowercase()
+
 object ProblemGenerator {
 
     /** 알람에 낼 수 있는 문제 전체: 내 기기에 저장된 문제 중 정답이 정해진 것 (같은 질문은 하나만) */

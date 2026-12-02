@@ -1,0 +1,13 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!--
+      안드로이드 12 이상에서 앱이 열릴 때 나오는 스플래시 화면.
+      초록 동그라미 위에서 아이콘이 움직이고(splash_icon_animated), 배경은 앱 배경색(아이보리)이다.
+      사라질 때의 움직임은 MainActivity 에서 정한다.
+    -->
+    <style name="Theme.MyAlarm" parent="Base.Theme.MyAlarm">
+        <item name="android:windowSplashScreenBackground">#FFFAF0</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#38895A</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_animated</item>
+        <item name="android:windowSplashScreenAnimationDuration">700</item>
+    </style>
+</resources>

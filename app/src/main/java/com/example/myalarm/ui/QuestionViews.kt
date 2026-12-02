@@ -36,11 +36,9 @@ fun QuestionCard(
     question: Question,
     onSetAnswer: (String) -> Unit,
     onDelete: () -> Unit,
-    modifier: Modifier = Modifier,
-    onShareToFirebase: (() -> Unit)? = null
+    modifier: Modifier = Modifier
 ) {
     var confirmDelete by remember(question.id) { mutableStateOf(false) }
-    var shareMsg by remember(question.id) { mutableStateOf<String?>(null) }
     val hasAnswer = question.correctAnswer.isNotEmpty()
 
     Column(
@@ -63,20 +61,6 @@ fun QuestionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (hasAnswer && onShareToFirebase != null) {
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(WakeColors.MintSoft)
-                            .clickable {
-                                onShareToFirebase()
-                                shareMsg = "Firebase 공유 완료!"
-                            }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        WText("Firebase 공유", 11, color = WakeColors.GreenDark, weight = FontWeight.Bold)
-                    }
-                }
                 Box(
                     Modifier
                         .bouncyClickable { confirmDelete = !confirmDelete }

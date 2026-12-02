@@ -28,11 +28,10 @@ fun SettingsTab(
     Spacer(Modifier.height(12.dp))
 
     HeroCard(color = WakeColors.Deep) {
-        IconBadge(IconName.Settings, Color.White.copy(alpha = 0.1f), Color(0xFF7CE0B7), size = 44.dp, iconSize = 22.dp)
         WText(
             "깨움을 내 생활에\n더 잘 맞춰보세요", 24,
             color = Color.White, weight = FontWeight.ExtraBold,
-            letterSpacing = (-1).sp, modifier = Modifier.padding(top = 24.dp)
+            letterSpacing = (-1).sp
         )
         WText(
             "알람과 문제를 한곳에서 연결하고 정리할 수 있어요.", 12,

@@ -18,6 +18,7 @@ class AlarmReceiver : BroadcastReceiver() {
             context.stopService(
                 Intent(context, AlarmSoundService::class.java)
             )
+            manager.cancel(AlarmRing.NOTIFICATION_ID)
             manager.cancel(alarmId)
             return
         }
@@ -43,9 +44,7 @@ class AlarmReceiver : BroadcastReceiver() {
         } else {
             context.startService(serviceIntent)
         }
-
-        // 알람 알림을 띄운다. 앱이 백그라운드에 있는 동안에는 이 알림의 소리(시스템이 재생)로 울린다.
-        AlarmRing.postRingNotification(context, alarmId)
+        // 알람 알림은 소리 서비스가 포그라운드 알림으로 띄운다. (알림이 2개 뜨지 않게 하나로 합쳤다)
     }
 
     companion object {

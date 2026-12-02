@@ -2,9 +2,6 @@
 package com.example.myalarm
 
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.media.AudioAttributes
@@ -13,7 +10,6 @@ import android.media.RingtoneManager
 import android.os.Build
 import android.os.IBinder
 import android.content.pm.ServiceInfo
-import androidx.core.app.NotificationCompat
 
 class AlarmSoundService : Service() {
 
@@ -37,9 +33,6 @@ class AlarmSoundService : Service() {
         /** 잠시 멈춘 소리를 다시 울린다 */
         const val ACTION_UNMUTE =
             "com.example.myalarm.UNMUTE_ALARM"
-
-        private const val CHANNEL_ID = "alarm_service_channel"
-        private const val NOTIFICATION_ID = 20000
     }
 
     override fun onBind(intent: Intent?): IBinder? {
@@ -79,11 +72,9 @@ class AlarmSoundService : Service() {
         val volume = AlarmScheduler.load(this)
             .find { it.id == alarmId }?.volume ?: 70
 
-        createNotificationChannel()
-
-        val notification = createNotification(alarmId)
-
-        goForeground(notification)
+        // 소리 나는 알람 알림을 이 서비스의 포그라운드 알림으로 띄운다. (알람 알림은 이것 하나뿐)
+        // 앱이 백그라운드에 있는 동안에는 이 알림의 소리(시스템이 재생)로 울린다.
+        goForeground(AlarmRing.buildNotification(this, alarmId, loud = true))
 
         startPlayback(volume / 100f)
 
@@ -93,12 +84,12 @@ class AlarmSoundService : Service() {
     private fun goForeground(notification: Notification) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
-                NOTIFICATION_ID,
+                AlarmRing.NOTIFICATION_ID,
                 notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             )
         } else {
-            startForeground(NOTIFICATION_ID, notification)
+            startForeground(AlarmRing.NOTIFICATION_ID, notification)
         }
     }
 
@@ -161,42 +152,6 @@ class AlarmSoundService : Service() {
 
         mediaPlayer = null
         prepared = false
-    }
-
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "알람 소리 서비스",
-                NotificationManager.IMPORTANCE_LOW
-            )
-
-            val manager = getSystemService(
-                NotificationManager::class.java
-            )
-
-            manager.createNotificationChannel(channel)
-        }
-    }
-
-    private fun createNotification(alarmId: Int): Notification {
-
-        // 이 알림을 눌러도 메인 화면 위 문제 창으로 이동한다.
-        val ringPendingIntent = AlarmRing.pendingIntent(this, alarmId)
-
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("알람이 울리고 있습니다")
-            .setContentText("영어 문제를 풀어야 알람을 끌 수 있어요.")
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setOngoing(true)
-            .setContentIntent(ringPendingIntent)
-            .addAction(
-                android.R.drawable.ic_menu_edit,
-                "문제 풀기",
-                ringPendingIntent
-            )
-            .build()
     }
 
     override fun onDestroy() {

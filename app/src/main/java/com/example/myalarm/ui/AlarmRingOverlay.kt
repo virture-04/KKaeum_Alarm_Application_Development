@@ -303,8 +303,8 @@ fun AlarmRingOverlay(alarmId: Int, onDone: () -> Unit) {
 
                 Lifecycle.Event.ON_START -> {
                     if (latestStep != RingStep.Finished && !latestAlarmOff) {
-                        // 화면이 보인다 → 알림 소리를 끄고, 소리 서비스가 이어서 울린다
-                        AlarmRing.cancelRingNotification(context, alarmId)
+                        // 화면이 보인다 → 알림을 조용한 알림으로 바꾸고, 소리 서비스가 이어서 울린다
+                        AlarmRing.quietRingNotification(context, alarmId)
                         if (latestStep == RingStep.Solve) {
                             // 문제를 풀던 중에 돌아왔다 → 소리를 멈춘다. (visible 이 바뀌면 지금 문제를 다시 읽는다)
                             AlarmRing.muteSound(context)
