@@ -4,7 +4,7 @@
   1) 아이콘 전체가 작게 있다가 톡 튀어나온다
   2) 알람 시계가 좌우로 따르릉 흔들린다
   3) 마지막에 체크 표시가 뿅 나타난다
-  그림은 ic_launcher_foreground 와 같다. 약 0.7초 안에 끝난다. (안드로이드는 아이콘 애니메이션을 1초까지만 보여 준다)
+  그림은 앱 아이콘(mipmap-*/ic_launcher_foreground.png)과 같다. 약 0.7초 안에 끝난다. (안드로이드는 아이콘 애니메이션을 1초까지만 보여 준다)
 -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">

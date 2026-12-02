@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  앱 아이콘 (안드로이드 8 이상). 배경은 단색, 그림은 해상도별 PNG(mipmap-*/ic_launcher_foreground.png).
+  그림을 벡터가 아닌 PNG 로 둔 이유: 원본 SVG 경로가 매우 길어서, 일부 실제 기기에서 벡터를 못 그리고
+  기본 안드로이드 아이콘이 대신 보이는 문제가 있었다. PNG 는 어느 기기에서나 그대로 보인다.
+-->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
 </adaptive-icon>

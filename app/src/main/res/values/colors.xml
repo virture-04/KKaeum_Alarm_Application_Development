@@ -2,4 +2,6 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- 앱 아이콘 배경색 -->
+    <color name="ic_launcher_background">#38895A</color>
 </resources>
