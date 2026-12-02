@@ -74,7 +74,7 @@ fun SettingsTab(
             verticalAlignment = Alignment.Bottom
         ) {
             SectionTitle("나의 알람 그룹", "켜고 끄면 묶인 알람이 함께 바뀌어요", Modifier.weight(1f))
-            Box(Modifier.clickable { onOpenPanel(SettingsPanel.Groups) }) {
+            Box(Modifier.bouncyClickable { onOpenPanel(SettingsPanel.Groups) }) {
                 WText("+ 그룹 추가", 12, color = WakeColors.Green, weight = FontWeight.Bold)
             }
         }
@@ -116,9 +116,9 @@ private fun SettingRow(
 ) {
     Row(
         Modifier
+            .bouncyClickable(pressedScale = 0.97f, onClick = onClick)
             .fillMaxWidth()
             .wakeCard(radius = 22.dp, border = WakeColors.Border)
-            .clickable(onClick = onClick)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

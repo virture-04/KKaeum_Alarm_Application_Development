@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myalarm.AlarmItem
+import com.example.myalarm.AlarmRing
 import com.example.myalarm.AppStore
 import com.example.myalarm.Difficulty
 import com.example.myalarm.ProblemGenerator
@@ -294,6 +295,23 @@ fun WakeApp(state: AppState) {
                 }
             )
         }
+
+        // ---------- 알람 문제 창 (메인 화면 위에 가장 위로 뜬다) ----------
+        state.ringingAlarmId?.let { alarmId ->
+            AlarmRingOverlay(
+                alarmId = alarmId,
+                onDone = {
+                    state.ringingAlarmId = null
+                    (context as? android.app.Activity)?.let { activity ->
+                        // 화면이 다시 만들어져도 문제 창이 또 뜨지 않게 표시를 지운다
+                        activity.intent?.removeExtra(AlarmRing.EXTRA_ALARM_ID)
+                        // 평소에는 잠금 화면 위에 뜨지 않게 되돌린다
+                        AlarmRing.showOverLockScreen(activity, false)
+                    }
+                    state.reload()
+                }
+            )
+        }
     }
 }
 
@@ -384,11 +402,11 @@ private fun Header(
 private fun RoundIconButton(icon: IconName, onClick: () -> Unit) {
     Box(
         Modifier
+            .bouncyClickable(onClick = onClick)
             .size(44.dp)
             .shadow(2.dp, CircleShape)
             .background(Color.White, CircleShape)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
+            .clip(CircleShape),
         contentAlignment = Alignment.Center
     ) {
         WIcon(icon, 20.dp, Color(0xFF506159))
@@ -426,13 +444,13 @@ private fun BottomNav(tab: Int, onTab: (Int) -> Unit, onCamera: () -> Unit) {
 
             Box(
                 Modifier
+                    .bouncyClickable(onClick = onCamera)
                     .align(Alignment.TopCenter)
                     .size(56.dp)
                     .shadow(8.dp, CircleShape)
                     .background(WakeColors.Green, CircleShape)
                     .border(5.dp, WakeColors.Ivory, CircleShape)
-                    .clip(CircleShape)
-                    .clickable(onClick = onCamera),
+                    .clip(CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 WIcon(IconName.Camera, 23.dp, Color.White)
@@ -452,13 +470,13 @@ private fun NavItem(icon: IconName, label: String, active: Boolean, onClick: () 
     val color = if (active) WakeColors.Green else Color(0xFF9AA6A0)
     Column(
         Modifier
+            .bouncyClickable(onClick = onClick)
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        WIcon(icon, 20.dp, color)
+        Box(Modifier.boing(active, peak = 1.25f)) { WIcon(icon, 20.dp, color) }
         WText(label, 10, color = color, weight = FontWeight.Bold)
     }
 }

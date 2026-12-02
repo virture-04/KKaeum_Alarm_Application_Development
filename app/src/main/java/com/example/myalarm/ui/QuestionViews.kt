@@ -79,8 +79,8 @@ fun QuestionCard(
                 }
                 Box(
                     Modifier
+                        .bouncyClickable { confirmDelete = !confirmDelete }
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { confirmDelete = !confirmDelete }
                         .padding(6.dp)
                 ) {
                     WIcon(IconName.Trash, 16.dp, Color(0xFF9AA6A0))
@@ -125,6 +125,8 @@ fun QuestionCard(
                 val on = question.correctAnswer == letter
                 Box(
                     Modifier
+                        .bouncyClickable { onSetAnswer(letter) }
+                        .boing(on, peak = 1.15f)
                         .size(width = 44.dp, height = 34.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (on) WakeColors.Green else WakeColors.Ivory)
@@ -132,8 +134,7 @@ fun QuestionCard(
                             1.dp,
                             if (on) WakeColors.Green else WakeColors.Border,
                             RoundedCornerShape(10.dp)
-                        )
-                        .clickable { onSetAnswer(letter) },
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     WText(
@@ -171,10 +172,10 @@ fun QuestionCard(
             ) {
                 WText("이 문제를 지울까요?", 12, color = WakeColors.RedDark, weight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.clickable { confirmDelete = false }) {
+                    Box(Modifier.bouncyClickable { confirmDelete = false }) {
                         WText("취소", 12, color = WakeColors.Subtle, weight = FontWeight.Bold)
                     }
-                    Box(Modifier.clickable { onDelete() }) {
+                    Box(Modifier.bouncyClickable { onDelete() }) {
                         WText("삭제", 12, color = WakeColors.RedDark, weight = FontWeight.ExtraBold)
                     }
                 }

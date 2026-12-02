@@ -18,6 +18,10 @@ import androidx.core.app.NotificationCompat
 class AlarmSoundService : Service() {
 
     private var mediaPlayer: MediaPlayer? = null
+    private var prepared = false
+
+    /** 문제 창이 보이는 동안(TTS 가 읽는 동안) 소리만 잠시 멈춘 상태인지 */
+    private var muted = false
 
     companion object {
         const val ACTION_START =
@@ -25,6 +29,14 @@ class AlarmSoundService : Service() {
 
         const val ACTION_STOP =
             "com.example.myalarm.STOP_ALARM"
+
+        /** 서비스(와 알림)는 그대로 두고 소리만 잠시 멈춘다 */
+        const val ACTION_MUTE =
+            "com.example.myalarm.MUTE_ALARM"
+
+        /** 잠시 멈춘 소리를 다시 울린다 */
+        const val ACTION_UNMUTE =
+            "com.example.myalarm.UNMUTE_ALARM"
 
         private const val CHANNEL_ID = "alarm_service_channel"
         private const val NOTIFICATION_ID = 20000
@@ -44,6 +56,21 @@ class AlarmSoundService : Service() {
             stopPlayback()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
+            return START_NOT_STICKY
+        }
+
+        if (intent?.action == ACTION_MUTE || intent?.action == ACTION_UNMUTE) {
+            val player = mediaPlayer
+            if (player == null) {
+                // 울리고 있는 알람이 없으면 할 일이 없다
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            muted = intent.action == ACTION_MUTE
+            if (prepared) {
+                if (muted && player.isPlaying) player.pause()
+                if (!muted && !player.isPlaying) player.start()
+            }
             return START_NOT_STICKY
         }
 
@@ -72,6 +99,7 @@ class AlarmSoundService : Service() {
 
     private fun startPlayback(volume: Float) {
         stopPlayback()
+        muted = false
 
         val uri = RingtoneManager.getDefaultUri(
             RingtoneManager.TYPE_ALARM
@@ -101,7 +129,8 @@ class AlarmSoundService : Service() {
                 setVolume(volume, volume)
 
                 setOnPreparedListener {
-                    it.start()
+                    prepared = true
+                    if (!muted) it.start()
                 }
 
                 setOnErrorListener { _, _, _ ->
@@ -126,6 +155,7 @@ class AlarmSoundService : Service() {
         }
 
         mediaPlayer = null
+        prepared = false
     }
 
     private fun createNotificationChannel() {
@@ -146,19 +176,19 @@ class AlarmSoundService : Service() {
 
     private fun createNotification(alarmId: Int): Notification {
 
-        // 소리 알림에서도 바로 끌 수 없고, 문제 화면으로 이동해 풀어야 끌 수 있다.
-        val ringPendingIntent = AlarmRingActivity.pendingIntent(this, alarmId)
+        // 이 알림을 눌러도 메인 화면 위 문제 창으로 이동한다.
+        val ringPendingIntent = AlarmRing.pendingIntent(this, alarmId)
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("알람이 울리고 있습니다")
-            .setContentText("문제를 풀어야 알람을 끌 수 있어요.")
+            .setContentText("영어 문제를 풀어야 알람을 끌 수 있어요.")
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setOngoing(true)
             .setContentIntent(ringPendingIntent)
             .addAction(
                 android.R.drawable.ic_menu_edit,
-                "문제 풀고 끄기",
+                "문제 풀기",
                 ringPendingIntent
             )
             .build()

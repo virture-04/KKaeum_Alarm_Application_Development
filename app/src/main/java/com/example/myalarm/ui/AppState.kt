@@ -43,6 +43,9 @@ class AppState(private val appContext: Context) {
     var sharedProblems by mutableStateOf<List<SharedProblem>>(emptyList())
         private set
 
+    /** 알람 알림을 눌러 들어왔을 때 문제 창을 띄울 알람 id. null 이면 문제 창 없음. */
+    var ringingAlarmId by mutableStateOf<Int?>(null)
+
     /** 1분마다 갱신되는 현재 시각(밀리초). "다음 알람까지 남은 시간" 계산에 쓴다. */
     var now by mutableLongStateOf(System.currentTimeMillis())
         private set

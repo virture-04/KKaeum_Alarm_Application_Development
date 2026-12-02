@@ -65,8 +65,10 @@ fun ProblemsTab(
         }
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            state.records.sortedByDescending { it.timestamp }.take(3).forEach { record ->
-                RecentProblemItem(record = record, todayKey = todayKey)
+            state.records.sortedByDescending { it.timestamp }.take(3).forEachIndexed { i, record ->
+                Box(Modifier.riseIn(delayMillis = i * 60)) {
+                    RecentProblemItem(record = record, todayKey = todayKey)
+                }
             }
         }
     }
@@ -99,8 +101,8 @@ fun ProblemsTab(
         }
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            state.sharedProblems.forEach { shared ->
-                SharedProblemCard(
+            state.sharedProblems.forEachIndexed { i, shared ->
+                Box(Modifier.riseIn(delayMillis = 120 + i * 60)) { SharedProblemCard(
                     shared = shared,
                     isAlreadySaved = state.questions.any { it.questionText == shared.problem },
                     onTrySingle = {
@@ -114,7 +116,7 @@ fun ProblemsTab(
                         )
                     },
                     onImport = { state.importSharedProblem(shared) }
-                )
+                ) }
             }
         }
     }
@@ -173,15 +175,15 @@ fun ProblemsTab(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            grouped.forEach { (dateStr, questionsInDate) ->
-                DateQuestionFolder(
+            grouped.entries.forEachIndexed { i, (dateStr, questionsInDate) ->
+                Box(Modifier.riseIn(delayMillis = 200 + i * 60)) { DateQuestionFolder(
                     dateStr = dateStr,
                     isToday = dateStr == todayStr,
                     questions = questionsInDate,
                     onSetAnswer = { id, ans -> state.setQuestionAnswer(id, ans) },
                     onDelete = { id -> state.deleteQuestion(id) },
                     onShareToFirebase = { q -> state.uploadQuestionToFirebase(q) { } }
-                )
+                ) }
             }
         }
     }
@@ -206,8 +208,8 @@ private fun DateQuestionFolder(
     ) {
         Row(
             Modifier
+                .bouncyClickable { expanded = !expanded }
                 .fillMaxWidth()
-                .clickable { expanded = !expanded }
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -369,10 +371,10 @@ private fun SharedProblemCard(
         ) {
             Box(
                 Modifier
+                    .bouncyClickable(onClick = onTrySingle)
                     .weight(1f)
                     .clip(RoundedCornerShape(12.dp))
                     .background(WakeColors.Mint)
-                    .clickable(onClick = onTrySingle)
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -381,14 +383,15 @@ private fun SharedProblemCard(
 
             Box(
                 Modifier
+                    .bouncyClickable(enabled = !imported) {
+                        onImport()
+                        imported = true
+                    }
+                    .boing(imported)
                     .weight(1f)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (imported) WakeColors.Ivory else WakeColors.Green)
                     .border(1.dp, if (imported) WakeColors.Border else WakeColors.Green, RoundedCornerShape(12.dp))
-                    .clickable(enabled = !imported) {
-                        onImport()
-                        imported = true
-                    }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {

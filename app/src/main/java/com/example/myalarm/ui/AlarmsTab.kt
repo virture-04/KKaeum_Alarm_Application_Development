@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -45,7 +48,7 @@ fun AlarmsTab(
 
     Spacer(Modifier.height(12.dp))
 
-    HeroCard(color = WakeColors.Green, radius = 30.dp) {
+    HeroCard(color = WakeColors.Green, radius = 30.dp, modifier = Modifier.riseIn()) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -59,8 +62,11 @@ fun AlarmsTab(
 
         if (next != null) {
             val (alarm, millis) = next
-            Row(
-                Modifier.padding(top = 32.dp),
+            // 다음 알람이 바뀌면 시간이 톡 튀어나오며 바뀐다
+            key(alarm.id, alarm.hour, alarm.minute) { Row(
+                Modifier
+                    .padding(top = 32.dp)
+                    .popIn(from = 0.9f),
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -73,7 +79,7 @@ fun AlarmsTab(
                     color = Color(0xFFC8EFDF), weight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 6.dp)
                 )
-            }
+            } }
             val weekday = SimpleDateFormat("EEEE", Locale.KOREAN).apply {
                 timeZone = AlarmScheduler.koreaTimeZone
             }.format(Date(millis))
@@ -108,7 +114,7 @@ fun AlarmsTab(
             "${state.alarms.count { it.enabled }}개가 켜져 있어요",
             Modifier.weight(1f)
         )
-        Box(Modifier.clickable(onClick = onAdd)) {
+        Box(Modifier.bouncyClickable(onClick = onAdd)) {
             WText("+ 알람 추가", 12, color = WakeColors.Green, weight = FontWeight.Bold)
         }
     }
@@ -128,20 +134,35 @@ fun AlarmsTab(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        state.alarms.sortedWith(compareBy({ it.hour }, { it.minute })).forEach { alarm ->
-            AlarmRow(alarm, onOpen = { onOpen(alarm.id) }, onToggle = { onToggle(alarm.id) })
+        state.alarms.sortedWith(compareBy({ it.hour }, { it.minute })).forEachIndexed { i, alarm ->
+            key(alarm.id) {
+                // 알람 카드가 위에서부터 차례로 떠오른다
+                AlarmRow(
+                    alarm,
+                    onOpen = { onOpen(alarm.id) },
+                    onToggle = { onToggle(alarm.id) },
+                    modifier = Modifier.riseIn(delayMillis = 80 + i * 60)
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun AlarmRow(alarm: AlarmItem, onOpen: () -> Unit, onToggle: () -> Unit) {
+private fun AlarmRow(
+    alarm: AlarmItem,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // 끄면 카드가 스르륵 흐려지고, 켜면 스르륵 진해진다
+    val dim by animateFloatAsState(if (alarm.enabled) 1f else 0.55f, label = "alarmDim")
     Column(
-        Modifier
+        modifier
+            .bouncyClickable(pressedScale = 0.97f, onClick = onOpen)
             .fillMaxWidth()
-            .alpha(if (alarm.enabled) 1f else 0.55f)
+            .alpha(dim)
             .wakeCard(border = if (alarm.enabled) Color(0xFFE2EBE6) else Color(0xFFEDF0EE))
-            .clickable(onClick = onOpen)
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

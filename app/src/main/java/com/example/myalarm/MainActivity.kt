@@ -1,6 +1,7 @@
 package com.example.myalarm
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -43,10 +44,28 @@ class MainActivity : AppCompatActivity() {
 
         state = AppState(applicationContext)
 
+        handleRingIntent(intent)
+
         setContent {
             WakeTheme {
                 WakeApp(state)
             }
+        }
+    }
+
+    /** 이미 메인 화면이 열려 있을 때 알람이 울리거나 알림을 누르면 여기로 들어온다 */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleRingIntent(intent)
+    }
+
+    /** 알람이 울려서 들어왔으면 메인 화면 위에 문제 창을 띄운다 */
+    private fun handleRingIntent(intent: Intent?) {
+        if (intent?.hasExtra(AlarmRing.EXTRA_ALARM_ID) == true) {
+            state.ringingAlarmId = intent.getIntExtra(AlarmRing.EXTRA_ALARM_ID, 0)
+            // 잠금 화면 위에도 문제 창이 보이고 화면이 켜지도록 (문제를 다 풀면 WakeApp 에서 되돌린다)
+            AlarmRing.showOverLockScreen(this, true)
         }
     }
 

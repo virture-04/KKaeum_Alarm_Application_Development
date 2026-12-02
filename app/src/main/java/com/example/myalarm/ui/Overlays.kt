@@ -109,10 +109,10 @@ private fun BigButton(
 ) {
     Box(
         modifier
+            .bouncyClickable(enabled = enabled, onClick = onClick)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(if (enabled) color else Color(0xFFCFD8D3))
-            .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 15.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -124,9 +124,9 @@ private fun BigButton(
 private fun SmallButton(text: String, onClick: () -> Unit) {
     Box(
         Modifier
+            .bouncyClickable(onClick = onClick)
             .clip(RoundedCornerShape(12.dp))
             .background(WakeColors.Mint)
-            .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         WText(text, 12, color = WakeColors.GreenDark, weight = FontWeight.Bold)
@@ -154,6 +154,7 @@ fun NotificationDialog(state: AppState, onDismiss: () -> Unit) {
         Column(
             Modifier
                 .padding(20.dp)
+                .popIn()
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
                 .background(Color.White)
@@ -166,7 +167,7 @@ fun NotificationDialog(state: AppState, onDismiss: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 WText("알림", 18, weight = FontWeight.ExtraBold)
-                Box(Modifier.clickable(onClick = onDismiss)) {
+                Box(Modifier.bouncyClickable(onClick = onDismiss)) {
                     WIcon(IconName.Close, 20.dp, Color(0xFF7E7987))
                 }
             }
@@ -262,6 +263,7 @@ fun AddAlarmDialog(
         Column(
             Modifier
                 .padding(20.dp)
+                .popIn()
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
                 .background(Color.White)
@@ -273,11 +275,11 @@ fun AddAlarmDialog(
             Box(
                 Modifier
                     .padding(top = 20.dp)
+                    .bouncyClickable { pickTime(context, hour, minute) { h, m -> hour = h; minute = m } }
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(WakeColors.Ivory)
                     .border(1.dp, Color(0xFFE2DDD3), RoundedCornerShape(16.dp))
-                    .clickable { pickTime(context, hour, minute) { h, m -> hour = h; minute = m } }
                     .padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -309,14 +311,15 @@ fun AddAlarmDialog(
                     val on = day in days
                     Box(
                         Modifier
+                            .bouncyClickable {
+                                val updated = if (on) days - day else days + day
+                                if (updated.isNotEmpty()) days = updated
+                            }
+                            .boing(on, peak = 1.1f)
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (on) WakeColors.Mint else WakeColors.Ivory)
                             .border(1.dp, if (on) WakeColors.Green else WakeColors.Border, RoundedCornerShape(12.dp))
-                            .clickable {
-                                val updated = if (on) days - day else days + day
-                                if (updated.isNotEmpty()) days = updated
-                            }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -338,11 +341,12 @@ fun AddAlarmDialog(
                     val on = difficulty == level
                     Box(
                         Modifier
+                            .bouncyClickable { difficulty = level }
+                            .boing(on, peak = 1.08f)
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (on) WakeColors.Mint else WakeColors.Ivory)
                             .border(1.dp, if (on) WakeColors.Green else WakeColors.Border, RoundedCornerShape(12.dp))
-                            .clickable { difficulty = level }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -362,10 +366,10 @@ fun AddAlarmDialog(
             ) {
                 Box(
                     Modifier
+                        .bouncyClickable(onClick = onDismiss)
                         .weight(1f)
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color(0xFFF1F0F4))
-                        .clickable(onClick = onDismiss)
                         .padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -399,6 +403,7 @@ fun DeleteAlarmDialog(alarm: AlarmItem, onCancel: () -> Unit, onConfirm: () -> U
     Dialog(onDismissRequest = onCancel) {
         Column(
             Modifier
+                .popIn()
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color.White)
@@ -417,10 +422,10 @@ fun DeleteAlarmDialog(alarm: AlarmItem, onCancel: () -> Unit, onConfirm: () -> U
             ) {
                 Box(
                     Modifier
+                        .bouncyClickable(onClick = onCancel)
                         .weight(1f)
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color(0xFFF1F0F4))
-                        .clickable(onClick = onCancel)
                         .padding(vertical = 13.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -577,9 +582,9 @@ private fun GroupsPanel(state: AppState, onDone: () -> Unit) {
             val checked = alarm.id in selected
             Row(
                 Modifier
+                    .bouncyClickable { if (checked) selected.remove(alarm.id) else selected.add(alarm.id) }
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable { if (checked) selected.remove(alarm.id) else selected.add(alarm.id) }
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -754,6 +759,7 @@ fun ScannerSheet(state: AppState, onDismiss: () -> Unit, onOpenProblems: () -> U
             Row(
                 Modifier
                     .padding(top = 20.dp)
+                    .riseIn()
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(WakeColors.MintSoft)
@@ -773,6 +779,7 @@ fun ScannerSheet(state: AppState, onDismiss: () -> Unit, onOpenProblems: () -> U
             Column(
                 Modifier
                     .padding(top = 20.dp)
+                    .popIn()
                     .fillMaxWidth()
                     .wakeCard(radius = 18.dp, border = WakeColors.Border)
                     .padding(16.dp)
@@ -780,7 +787,11 @@ fun ScannerSheet(state: AppState, onDismiss: () -> Unit, onOpenProblems: () -> U
                 WText("등록 결과", 14, weight = FontWeight.ExtraBold)
                 WText(
                     "새로 저장된 문제 ${done.saved}개", 13, color = WakeColors.GreenDark,
-                    weight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp)
+                    weight = FontWeight.Bold,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .riseIn(delayMillis = 150)
+                        .boing(done.saved > 0, peak = 1.12f, skipInitial = false)
                 )
                 if (done.rawLineCount > 0) {
                     WText(

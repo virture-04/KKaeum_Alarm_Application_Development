@@ -1,5 +1,13 @@
 package com.example.myalarm.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -74,8 +82,20 @@ fun WakeToggle(
     )
     val knob by animateDpAsState(
         if (active) 24.dp else 4.dp,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 500f),
         label = "toggleKnob"
     )
+    // 켜고 끌 때 손잡이가 잠깐 납작해졌다가 돌아온다 (처음 그릴 때는 가만히)
+    val squash = remember { Animatable(1f) }
+    var firstDraw by remember { mutableStateOf(true) }
+    LaunchedEffect(active) {
+        if (firstDraw) {
+            firstDraw = false
+            return@LaunchedEffect
+        }
+        squash.animateTo(1.3f, tween(90))
+        squash.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 600f))
+    }
 
     Box(
         modifier = modifier
@@ -92,6 +112,10 @@ fun WakeToggle(
             Modifier
                 .offset(x = knob, y = 4.dp)
                 .size(20.dp)
+                .graphicsLayer {
+                    scaleX = squash.value
+                    scaleY = 2f - squash.value
+                }
                 .shadow(1.dp, CircleShape)
                 .background(Color.White, CircleShape)
         )
