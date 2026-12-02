@@ -402,7 +402,7 @@ fun NoProblemsScreen(title: String, onDismiss: () -> Unit) {
                 modifier = Modifier.padding(top = 24.dp)
             )
             WText(
-                text = "아직 사진으로 등록한 영어 문제가 없어요.\n카메라 버튼으로 문제를 찍어 두면 다음 알람부터 문제가 나와요.",
+                text = "아직 저장된 영어 문제가 없어요.\n사진으로 문제를 등록하거나 공유된 문제를 내 문제로 저장하면 다음 알람부터 문제가 나와요.",
                 size = 14,
                 color = WakeColors.Subtle,
                 lineHeight = 22.sp,

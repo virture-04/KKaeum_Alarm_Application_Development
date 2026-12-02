@@ -75,6 +75,7 @@ class AlarmSoundService : Service() {
         }
 
         val alarmId = intent?.getIntExtra("alarmId", 0) ?: 0
+
         val volume = AlarmScheduler.load(this)
             .find { it.id == alarmId }?.volume ?: 70
 
@@ -82,6 +83,14 @@ class AlarmSoundService : Service() {
 
         val notification = createNotification(alarmId)
 
+        goForeground(notification)
+
+        startPlayback(volume / 100f)
+
+        return START_NOT_STICKY
+    }
+
+    private fun goForeground(notification: Notification) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -91,10 +100,6 @@ class AlarmSoundService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
-
-        startPlayback(volume / 100f)
-
-        return START_NOT_STICKY
     }
 
     private fun startPlayback(volume: Float) {

@@ -231,9 +231,19 @@ object AlarmScheduler {
                     PendingIntent.FLAG_IMMUTABLE
         )
 
-        manager.setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            time.timeInMillis,
+        // setAlarmClock = "알람 시계" 전용 예약.
+        // setExactAndAllowWhileIdle 로 예약하면 최신 안드로이드(AudioHardening)가 알람 소리를
+        // "백그라운드 재생"으로 보고 음소거해 버린다. (폰을 쓰는 중이라 상단 팝업만 뜨면 소리가 안 났던 이유)
+        // setAlarmClock 으로 예약하면 알람 앱으로 인정되어 소리 서비스가 정상적으로 소리를 낼 수 있다.
+        // 상단 상태바에 알람 아이콘도 표시되고, 누르면 앱이 열린다.
+        val showIntent = PendingIntent.getActivity(
+            context,
+            alarm.id + 50000,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        manager.setAlarmClock(
+            AlarmManager.AlarmClockInfo(time.timeInMillis, showIntent),
             pendingIntent
         )
     }

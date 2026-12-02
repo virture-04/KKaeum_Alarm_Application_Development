@@ -121,7 +121,6 @@ fun WakeApp(state: AppState) {
     val selected = state.alarms.firstOrNull { it.id == selectedId }
 
     LaunchedEffect(Unit) {
-        state.refreshSharedProblems()
         while (true) {
             delay(60_000)
             state.tick()
@@ -277,7 +276,7 @@ fun WakeApp(state: AppState) {
         practice?.let { config ->
             val problems = remember(config, state.questions.size) {
                 config.customProblems
-                    ?: ProblemGenerator.ocrProblems(state.questions, config.count)
+                    ?: ProblemGenerator.savedProblems(state.questions, config.count)
             }
             ChallengeScreen(
                 ringing = false,

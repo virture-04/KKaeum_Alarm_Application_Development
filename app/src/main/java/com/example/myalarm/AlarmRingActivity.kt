@@ -24,7 +24,7 @@ import com.example.myalarm.ui.WakeTheme
 /**
  * 알람이 울릴 때 뜨는 문제 풀이 화면.
  * 잠금 화면 위에서도 보이고, 뒤로가기로 닫을 수 없으며,
- * 사진(OCR)으로 등록한 영어 문제를 난이도 개수만큼 모두 맞혀야 알람 소리가 꺼진다.
+ * 저장된 영어 문제(사진 등록 + 서버에서 가져온 문제)를 난이도 개수만큼 모두 맞혀야 알람 소리가 꺼진다.
  * 등록된 문제가 없으면 버튼 하나로 바로 끌 수 있다.
  *
  * EXTRA_TEST = true 이면 "알람 테스트"용으로, 소리/알림은 건드리지 않고 문제만 풀어본다.
@@ -84,12 +84,12 @@ class AlarmRingActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     val db = AppDatabase.getInstance(applicationContext)
                     val dbQuestions = db.questionDao().getAll()
-                    problems = ProblemGenerator.ocrProblems(dbQuestions, difficulty.count)
+                    problems = ProblemGenerator.savedProblems(dbQuestions, difficulty.count)
                 }
 
                 val loaded = problems
                 if (loaded != null && loaded.isEmpty()) {
-                    // 사진으로 등록한(정답이 정해진) 문제가 없으면 알람을 끌 수 없게 되므로 바로 끌 수 있게 한다
+                    // 정답이 정해진 저장 문제가 없으면 알람을 끌 수 없게 되므로 바로 끌 수 있게 한다
                     NoProblemsScreen(
                         title = "$name 시간이에요!",
                         onDismiss = {

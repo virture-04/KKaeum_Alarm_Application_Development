@@ -89,6 +89,29 @@ fun ProblemsTab(
     }
     Spacer(Modifier.height(14.dp))
 
+    if (state.sharedLoadFailed) {
+        Row(
+            Modifier
+                .padding(bottom = 12.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(WakeColors.RedBg)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            WText(
+                "공유 문제를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.", 12,
+                color = WakeColors.RedDark, modifier = Modifier.weight(1f)
+            )
+            WText(
+                "다시 시도", 12, color = WakeColors.GreenDark, weight = FontWeight.Bold,
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .bouncyClickable { state.refreshSharedProblems() }
+            )
+        }
+    }
+
     if (state.sharedProblems.isEmpty()) {
         Box(
             Modifier
@@ -97,7 +120,11 @@ fun ProblemsTab(
                 .padding(20.dp),
             contentAlignment = Alignment.Center
         ) {
-            WText("아직 파이어베이스에 공유된 문제가 없어요", 13, color = WakeColors.Subtle)
+            WText(
+                if (state.sharedLoadFailed) "공유 문제를 아직 받지 못했어요"
+                else "아직 파이어베이스에 공유된 문제가 없어요",
+                13, color = WakeColors.Subtle
+            )
         }
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

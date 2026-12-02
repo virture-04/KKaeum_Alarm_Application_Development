@@ -43,6 +43,13 @@ class AppState(private val appContext: Context) {
     var sharedProblems by mutableStateOf<List<SharedProblem>>(emptyList())
         private set
 
+    /** 공유 문제를 서버에서 불러오지 못했는지 (인터넷 끊김, 서버 거절 등) */
+    var sharedLoadFailed by mutableStateOf(false)
+        private set
+
+    /** 공유 문제를 불러오는 중인지 (중복 요청 방지) */
+    private var sharedLoading = false
+
     /** 알람 알림을 눌러 들어왔을 때 문제 창을 띄울 알람 id. null 이면 문제 창 없음. */
     var ringingAlarmId by mutableStateOf<Int?>(null)
 
@@ -77,6 +84,8 @@ class AppState(private val appContext: Context) {
         successDays = AppStore.loadSuccessDays(appContext)
         now = System.currentTimeMillis()
         resumeTick += 1
+        // 화면에 돌아올 때마다 공유 문제도 다시 받는다 (처음에 실패했어도 다시 시도되게)
+        refreshSharedProblems()
     }
 
     fun tick() {
@@ -84,7 +93,18 @@ class AppState(private val appContext: Context) {
     }
 
     fun refreshSharedProblems() {
-        SharedProblemsRepository.fetch { sharedProblems = it }
+        if (sharedLoading) return
+        sharedLoading = true
+        SharedProblemsRepository.fetch { result ->
+            sharedLoading = false
+            if (result == null) {
+                // 실패: 이전에 받아 둔 목록은 그대로 두고 실패 표시만 한다
+                sharedLoadFailed = true
+            } else {
+                sharedLoadFailed = false
+                sharedProblems = result
+            }
+        }
     }
 
     // ---------- 알람 ----------

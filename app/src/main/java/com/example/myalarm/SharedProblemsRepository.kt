@@ -40,7 +40,8 @@ data class SharedProblem(
     val choiceA: String = "",
     val choiceB: String = "",
     val choiceC: String = "",
-    val correctAnswer: String = ""
+    val correctAnswer: String = "",
+    val createdAtMillis: Long = 0L
 )
 
 /**
@@ -81,9 +82,9 @@ private object AnonymousAuth {
         val refresh = refreshToken
         if (refresh != null) {
             try {
-                val res = postJson(
+                val res = postForm(
                     "https://securetoken.googleapis.com/v1/token?key=${AppConfig.FIREBASE_API_KEY}",
-                    JSONObject().put("grant_type", "refresh_token").put("refresh_token", refresh)
+                    "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(refresh, "UTF-8")
                 )
                 return save(res.getString("id_token"), res.getString("refresh_token"), res.getString("expires_in"))
             } catch (e: HttpError) {
@@ -100,6 +101,13 @@ private object AnonymousAuth {
         return save(res.getString("idToken"), res.getString("refreshToken"), res.getString("expiresIn"))
     }
 
+    /** 서버가 토큰을 거절했을 때(401/403) 부른다. 다음 token() 에서 새로 받는다. */
+    @Synchronized
+    fun invalidate() {
+        idToken = null
+        expiresAtMillis = 0
+    }
+
     private fun save(id: String, refresh: String, expiresInSeconds: String): String {
         idToken = id
         refreshToken = refresh
@@ -108,16 +116,22 @@ private object AnonymousAuth {
         return id
     }
 
-    private fun postJson(url: String, body: JSONObject): JSONObject {
+    private fun postJson(url: String, body: JSONObject): JSONObject =
+        post(url, body.toString(), "application/json; charset=UTF-8")
+
+    private fun postForm(url: String, body: String): JSONObject =
+        post(url, body, "application/x-www-form-urlencoded")
+
+    private fun post(url: String, body: String, contentType: String): JSONObject {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 8000
             readTimeout = 8000
             requestMethod = "POST"
             doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            setRequestProperty("Content-Type", contentType)
         }
         try {
-            OutputStreamWriter(connection.outputStream, "UTF-8").use { it.write(body.toString()) }
+            OutputStreamWriter(connection.outputStream, "UTF-8").use { it.write(body) }
             if (connection.responseCode !in 200..299) throw HttpError(connection.responseCode)
             return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
         } finally {
@@ -136,35 +150,69 @@ object SharedProblemsRepository {
     }
 
     /**
-     * Firestore 의 questions 컬렉션에서 공유된 문제 목록을 최신순으로 가져온다.
-     * GET .../documents/questions?orderBy=createdAt desc
+     * Firestore 의 questions 컬렉션에서 공유된 문제를 전부 가져와 최신순으로 돌려준다.
+     * 실패하면 null 을 돌려준다. (빈 목록 = "공유된 문제가 없음" 과 구분하려는 것이다)
+     *
+     * - 서버에서 orderBy 로 정렬하면 createdAt 필드가 없는 문서는 아예 빠져 버리므로, 받은 뒤 앱에서 정렬한다.
+     * - 한 번에 최대 300개씩 받고, nextPageToken 이 있으면 다음 쪽을 이어서 받는다.
+     * - 토큰이 거절되면(401/403) 새 토큰으로 한 번 더 시도한다.
+     * - 같은 질문이 문서 이름만 다르게 여러 개 있으면(예전 버전 앱이 올린 것) 하나만 남긴다.
      */
-    fun fetch(onResult: (List<SharedProblem>) -> Unit) {
+    fun fetch(onResult: (List<SharedProblem>?) -> Unit) {
         Thread {
             val result = try {
-                val token = AnonymousAuth.token()
-                val orderBy = URLEncoder.encode("createdAt desc", "UTF-8")
-                val url = "${AppConfig.FIRESTORE_DOCUMENTS_URL}/${AppConfig.SHARED_COLLECTION}" +
-                    "?pageSize=100&orderBy=$orderBy"
-                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 8000
-                    readTimeout = 8000
-                    requestMethod = "GET"
-                    setRequestProperty("Authorization", "Bearer $token")
-                }
-                val body = try {
-                    if (connection.responseCode !in 200..299) null
-                    else connection.inputStream.bufferedReader().use { it.readText() }
-                } finally {
-                    connection.disconnect()
-                }
-                if (body == null) emptyList() else parseFirestoreList(body)
+                val docs = mutableListOf<JSONObject>()
+                var pageToken: String? = null
+                var pages = 0
+                do {
+                    val page = getJsonWithRetry(listUrl(pageToken))
+                    page.optJSONArray("documents")?.let { arr ->
+                        for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { docs.add(it) }
+                    }
+                    pageToken = page.optString("nextPageToken").ifEmpty { null }
+                    pages++
+                } while (pageToken != null && pages < 20)
+
+                docs.mapNotNull { parseDocument(it) }
+                    .sortedByDescending { it.createdAtMillis }
+                    .distinctBy { questionKey(it.problem) }
             } catch (e: Exception) {
-                emptyList()
+                null
             }
 
             mainHandler.post { onResult(result) }
         }.start()
+    }
+
+    private fun listUrl(pageToken: String?): String {
+        val base = "${AppConfig.FIRESTORE_DOCUMENTS_URL}/${AppConfig.SHARED_COLLECTION}?pageSize=300"
+        return if (pageToken == null) base else "$base&pageToken=${URLEncoder.encode(pageToken, "UTF-8")}"
+    }
+
+    /** GET 요청. 401/403 이면 토큰을 새로 받아 한 번만 더 시도한다. 그래도 실패하면 예외. */
+    private fun getJsonWithRetry(url: String): JSONObject {
+        for (attempt in 0..1) {
+            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8000
+                readTimeout = 8000
+                requestMethod = "GET"
+                setRequestProperty("Authorization", "Bearer ${AnonymousAuth.token()}")
+            }
+            try {
+                val code = connection.responseCode
+                if (code in 200..299) {
+                    return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                }
+                if ((code == 401 || code == 403) && attempt == 0) {
+                    AnonymousAuth.invalidate()
+                    continue
+                }
+                throw AnonymousAuth.HttpError(code)
+            } finally {
+                connection.disconnect()
+            }
+        }
+        throw IllegalStateException("unreachable")
     }
 
     /**
@@ -189,7 +237,7 @@ object SharedProblemsRepository {
         Thread {
             val success = try {
                 val token = AnonymousAuth.token()
-                val docId = documentIdFor(question.questionText)
+                val docId = URLEncoder.encode(documentIdFor(question.questionText), "UTF-8").replace("+", "%20")
                 val url = "${AppConfig.FIRESTORE_DOCUMENTS_URL}/${AppConfig.SHARED_COLLECTION}/$docId"
                 val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8000
@@ -215,11 +263,12 @@ object SharedProblemsRepository {
                 }
                 val payload = JSONObject().put("fields", fields).toString()
 
-                OutputStreamWriter(connection.outputStream, "UTF-8").use { it.write(payload) }
-
-                val responseCode = connection.responseCode
-                connection.disconnect()
-                responseCode in 200..299
+                try {
+                    OutputStreamWriter(connection.outputStream, "UTF-8").use { it.write(payload) }
+                    connection.responseCode in 200..299
+                } finally {
+                    connection.disconnect()
+                }
             } catch (e: Exception) {
                 false
             }
@@ -230,24 +279,33 @@ object SharedProblemsRepository {
 
     private fun stringValue(value: String) = JSONObject().put("stringValue", value)
 
-    /** 질문 문장 → 항상 같은 문서 ID (SHA-256 앞 40글자) */
-    private fun documentIdFor(questionText: String): String =
-        MessageDigest.getInstance("SHA-256")
+    /** 같은 질문인지 비교할 때 쓰는 열쇠: 공백 정리 + 소문자 */
+    private fun questionKey(questionText: String): String =
+        questionText.trim().replace(Regex("\\s+"), " ").lowercase()
+
+    /**
+     * 질문 문장 → 항상 같은 문서 이름.
+     * 서버에 이미 있는 문서들(다른 버전 앱의 QuestionSync 가 올린 것)과 같은 규칙이다:
+     * "/" 를 공백으로 바꾸고, 공백을 하나로 줄이고, 소문자로 만든다.
+     * Firestore 문서 이름 제한(1500바이트, "." / ".." / __이름__ 금지)에 걸리면 SHA-256 으로 대신한다.
+     */
+    private fun documentIdFor(questionText: String): String {
+        val key = questionKey(questionText.replace("/", " "))
+        val invalid = key.isEmpty() || key == "." || key == ".." ||
+            (key.startsWith("__") && key.endsWith("__")) ||
+            key.toByteArray(Charsets.UTF_8).size > 1500
+        if (!invalid) return key
+        return MessageDigest.getInstance("SHA-256")
             .digest(questionText.trim().toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
             .take(40)
+    }
 
-    /** Firestore 목록 응답 { "documents": [ { "name": ..., "fields": {...} } ] } 을 읽는다 */
-    private fun parseFirestoreList(jsonText: String): List<SharedProblem> {
-        val documents = JSONObject(jsonText).optJSONArray("documents") ?: return emptyList()
-        val list = mutableListOf<SharedProblem>()
-        for (i in 0 until documents.length()) {
-            val doc = documents.optJSONObject(i) ?: continue
-            val id = doc.optString("name").substringAfterLast('/')
-            val fields = doc.optJSONObject("fields") ?: continue
-            parseFields(fields, id)?.let { list.add(it) }
-        }
-        return list
+    /** Firestore 문서 { "name": ..., "fields": {...} } 하나를 읽는다 */
+    private fun parseDocument(doc: JSONObject): SharedProblem? {
+        val id = doc.optString("name").substringAfterLast('/')
+        val fields = doc.optJSONObject("fields") ?: return null
+        return parseFields(fields, id)
     }
 
     private fun parseFields(fields: JSONObject, id: String): SharedProblem? {
@@ -267,6 +325,7 @@ object SharedProblemsRepository {
             category = "TOEIC Part 2",
             difficulty = "보통",
             sharedAt = createdAt?.let { formatDate(it) } ?: "",
+            createdAtMillis = createdAt ?: 0L,
             choiceA = str("choiceA"),
             choiceB = str("choiceB"),
             choiceC = str("choiceC"),
