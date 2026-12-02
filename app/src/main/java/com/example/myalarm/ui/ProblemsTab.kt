@@ -1,0 +1,403 @@
+package com.example.myalarm.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.myalarm.AlarmScheduler
+import com.example.myalarm.AppStore
+import com.example.myalarm.Difficulty
+import com.example.myalarm.ProblemRecord
+import com.example.myalarm.SharedProblem
+import com.example.myalarm.data.Question
+import com.example.myalarm.toProblem
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun ProblemsTab(
+    state: AppState,
+    onPractice: (PracticeConfig) -> Unit,
+    onOpenSaved: () -> Unit
+) {
+    val todayKey = AppStore.dateKey(state.now)
+
+    Spacer(Modifier.height(8.dp))
+
+    // ---- 1. 최근에 풀었던 문제 (오늘 아침 / 최근 풀이) ----
+    SectionTitle("최근에 풀었던 문제", "오늘 아침 및 최근 도전했던 풀이 기록이에요")
+    Spacer(Modifier.height(14.dp))
+
+    if (state.records.isEmpty()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .wakeCard(radius = 20.dp)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            WText(
+                "아직 풀었던 문제가 없어요.\n카메라로 문제를 찍거나 공유된 문제에 도전해보세요!",
+                13, color = WakeColors.Subtle, lineHeight = 20.sp
+            )
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            state.records.sortedByDescending { it.timestamp }.take(3).forEach { record ->
+                RecentProblemItem(record = record, todayKey = todayKey)
+            }
+        }
+    }
+
+    // ---- 2. 다른 사람이 공유했던 문제 목록 (Firebase / Server) ----
+    Spacer(Modifier.height(28.dp))
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        SectionTitle(
+            "다른 사람이 공유한 문제",
+            "파이어베이스/서버에서 유저들이 함께 공유한 문제예요",
+            Modifier.weight(1f)
+        )
+        Pill("공유 ${state.sharedProblems.size}개", WakeColors.IvoryMuted, WakeColors.GreenDark)
+    }
+    Spacer(Modifier.height(14.dp))
+
+    if (state.sharedProblems.isEmpty()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .wakeCard(radius = 20.dp)
+                .padding(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            WText("아직 파이어베이스에 공유된 문제가 없어요", 13, color = WakeColors.Subtle)
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            state.sharedProblems.forEach { shared ->
+                SharedProblemCard(
+                    shared = shared,
+                    isAlreadySaved = state.questions.any { it.questionText == shared.problem },
+                    onTrySingle = {
+                        onPractice(
+                            PracticeConfig(
+                                title = "${shared.authorName}님의 공유 문제",
+                                difficulty = Difficulty.NORMAL,
+                                count = 1,
+                                customProblems = listOf(shared.toProblem())
+                            )
+                        )
+                    },
+                    onImport = { state.importSharedProblem(shared) }
+                )
+            }
+        }
+    }
+
+    // ---- 3. 내가 등록한 영어 문제 (오늘 날짜별 폴더 그룹화) ----
+    Spacer(Modifier.height(28.dp))
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        SectionTitle(
+            "내가 등록한 영어 문제 폴더",
+            "날짜별 폴더로 깔끔하게 정리되어 있어요",
+            Modifier.weight(1f)
+        )
+        if (state.questions.isNotEmpty()) {
+            Pill("전체 ${state.questions.size}개", WakeColors.IvoryMuted, WakeColors.GreenDark)
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+
+    if (state.questions.isEmpty()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .wakeCard(radius = 20.dp)
+                .padding(20.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(IconName.Camera, WakeColors.Mint, WakeColors.Green, size = 44.dp, iconSize = 22.dp)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(start = 14.dp)
+                ) {
+                    WText("등록된 문제집 사진이 없어요", 14, weight = FontWeight.ExtraBold)
+                    WText(
+                        "하단 중앙의 카메라 버튼을 눌러 교재나 문제집을 촬영하면 날짜별 폴더로 자동 정리돼요!",
+                        11, color = WakeColors.Subtle, lineHeight = 18.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+        }
+    } else {
+        val dateFormat = remember {
+            SimpleDateFormat("M월 d일 (EEEE)", Locale.KOREAN).apply {
+                timeZone = AlarmScheduler.koreaTimeZone
+            }
+        }
+        val todayStr = remember(state.now) { dateFormat.format(Date(state.now)) }
+
+        val grouped = remember(state.questions) {
+            state.questions.groupBy { q -> dateFormat.format(Date(q.createdAt)) }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            grouped.forEach { (dateStr, questionsInDate) ->
+                DateQuestionFolder(
+                    dateStr = dateStr,
+                    isToday = dateStr == todayStr,
+                    questions = questionsInDate,
+                    onSetAnswer = { id, ans -> state.setQuestionAnswer(id, ans) },
+                    onDelete = { id -> state.deleteQuestion(id) },
+                    onShareToFirebase = { q -> state.uploadQuestionToFirebase(q) { } }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateQuestionFolder(
+    dateStr: String,
+    isToday: Boolean,
+    questions: List<Question>,
+    onSetAnswer: (Long, String) -> Unit,
+    onDelete: (Long) -> Unit,
+    onShareToFirebase: (Question) -> Unit
+) {
+    var expanded by remember(dateStr) { mutableStateOf(isToday) }
+    val unanswered = questions.count { it.correctAnswer.isEmpty() }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .wakeCard(radius = 22.dp)
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(
+                    icon = IconName.Book,
+                    background = if (isToday) WakeColors.Mint else WakeColors.IvoryMuted,
+                    tint = if (isToday) WakeColors.Green else WakeColors.Subtle,
+                    size = 40.dp, iconSize = 20.dp
+                )
+                Column(Modifier.padding(start = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WText(
+                            text = if (isToday) "오늘 ($dateStr)" else dateStr,
+                            size = 15,
+                            weight = FontWeight.ExtraBold
+                        )
+                        if (isToday) {
+                            Pill("오늘 등록", WakeColors.Mint, WakeColors.GreenDark)
+                        }
+                    }
+                    WText(
+                        text = "총 ${questions.size}개 문제" + if (unanswered > 0) " · 정답 미입력 ${unanswered}개" else " · 정답 입력 완료",
+                        size = 11,
+                        color = if (unanswered > 0) WakeColors.Amber else WakeColors.Muted,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(WakeColors.Ivory)
+                    .padding(8.dp)
+            ) {
+                WIcon(IconName.Chevron, 16.dp, WakeColors.Subtle)
+            }
+        }
+
+        AnimatedVisibility(visible = expanded) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+                    .padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                questions.forEach { question ->
+                    QuestionCard(
+                        question = question,
+                        onSetAnswer = { ans -> onSetAnswer(question.id, ans) },
+                        onDelete = { onDelete(question.id) },
+                        onShareToFirebase = { onShareToFirebase(question) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentProblemItem(record: ProblemRecord, todayKey: String) {
+    val isToday = record.dateKey == todayKey
+    val timeLabel = if (isToday) "오늘 풀이" else record.dateKey
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .wakeCard(radius = 18.dp)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconBadge(
+            icon = if (!record.wrong) IconName.Check else IconName.Close,
+            background = if (!record.wrong) WakeColors.Mint else WakeColors.RedBg,
+            tint = if (!record.wrong) WakeColors.Green else WakeColors.RedDark,
+            size = 36.dp, iconSize = 18.dp, radius = 10.dp
+        )
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(start = 12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Pill(
+                    if (!record.wrong) "정답" else "오답 (${record.submitted})",
+                    if (!record.wrong) WakeColors.Mint else WakeColors.RedBg,
+                    if (!record.wrong) WakeColors.GreenDark else WakeColors.RedDark
+                )
+                WText(timeLabel, 10, color = WakeColors.Muted)
+            }
+            WText(
+                record.problem, 13, weight = FontWeight.Bold,
+                lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SharedProblemCard(
+    shared: SharedProblem,
+    isAlreadySaved: Boolean,
+    onTrySingle: () -> Unit,
+    onImport: () -> Unit
+) {
+    var imported by remember(isAlreadySaved) { mutableStateOf(isAlreadySaved) }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .wakeCard(radius = 20.dp)
+            .padding(16.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Pill(shared.category.ifBlank { "영어 문제" }, WakeColors.BlueBg, WakeColors.Blue)
+                WText("· ${shared.authorName}", 12, color = WakeColors.Muted, weight = FontWeight.SemiBold)
+            }
+            if (shared.sharedAt.isNotBlank()) {
+                WText(shared.sharedAt, 10, color = Color(0xFF9AA6A0))
+            }
+        }
+
+        WText(
+            shared.problem, 15, weight = FontWeight.ExtraBold,
+            lineHeight = 22.sp, modifier = Modifier.padding(top = 10.dp)
+        )
+
+        if (shared.choiceA.isNotBlank()) {
+            Column(
+                Modifier.padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                listOf(
+                    "A" to shared.choiceA,
+                    "B" to shared.choiceB,
+                    "C" to shared.choiceC
+                ).filter { it.second.isNotBlank() }.forEach { (letter, text) ->
+                    WText("$letter. $text", 12, color = WakeColors.Subtle)
+                }
+            }
+        }
+
+        Row(
+            Modifier
+                .padding(top = 14.dp)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(WakeColors.Mint)
+                    .clickable(onClick = onTrySingle)
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                WText("풀어보기", 12, color = WakeColors.GreenDark, weight = FontWeight.Bold)
+            }
+
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (imported) WakeColors.Ivory else WakeColors.Green)
+                    .border(1.dp, if (imported) WakeColors.Border else WakeColors.Green, RoundedCornerShape(12.dp))
+                    .clickable(enabled = !imported) {
+                        onImport()
+                        imported = true
+                    }
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                WText(
+                    if (imported) "등록 완료" else "내 문제로 저장", 12,
+                    color = if (imported) WakeColors.Muted else Color.White,
+                    weight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
