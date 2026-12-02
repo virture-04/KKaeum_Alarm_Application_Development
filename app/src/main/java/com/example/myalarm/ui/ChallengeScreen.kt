@@ -79,8 +79,14 @@ fun ChallengeScreen(
         val current = problem ?: return
         if (feedback == Feedback.Correct) return
 
-        val value = answer.trim().toIntOrNull()
-        if (value == current.answer) {
+        // 글자 정답(stringAnswer)이 있으면 대소문자 무시하고 비교, 없으면 숫자 정답(answer)과 비교
+        val input = answer.trim()
+        val isRight = if (current.stringAnswer.isNotBlank()) {
+            input.equals(current.stringAnswer.trim(), ignoreCase = true)
+        } else {
+            input.toIntOrNull() == current.answer
+        }
+        if (isRight) {
             feedback = Feedback.Correct
             onProblemDone(current, firstWrong)
             scope.launch {
@@ -282,15 +288,15 @@ fun ChallengeScreen(
                 OutlinedTextField(
                     value = answer,
                     onValueChange = {
-                        answer = it.filter { ch -> ch.isDigit() || ch == '-' }
+                        answer = it
                         if (feedback == Feedback.Wrong) feedback = Feedback.Idle
                     },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { WText("숫자를 입력하세요", 14, color = WakeColors.Muted) },
+                    placeholder = { WText("정답을 입력하세요", 14, color = WakeColors.Muted) },
                     shape = RoundedCornerShape(12.dp),
                     keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
+                        keyboardType = KeyboardType.Text,
                         imeAction = ImeAction.Done
                     ),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
@@ -305,7 +311,7 @@ fun ChallengeScreen(
 
             WText(
                 text = when (feedback) {
-                    Feedback.Wrong -> if (problem?.isMultipleChoice == true) "오답이에요. 다시 정답을 골라보세요!" else "조금 아쉬워요. 다시 계산해 보세요."
+                    Feedback.Wrong -> if (problem?.isMultipleChoice == true) "오답이에요. 다시 정답을 골라보세요!" else "조금 아쉬워요. 다시 풀어 보세요."
                     Feedback.Correct -> "정답이에요. 완벽한 시작이에요!"
                     Feedback.Idle -> ""
                 },
@@ -335,6 +341,60 @@ fun ChallengeScreen(
                         weight = FontWeight.Bold
                     )
                 }
+            }
+        }
+    }
+}
+
+/** 알람이 울렸지만 풀 문제가 없을 때 보여 주는 화면. 버튼으로 바로 알람을 끈다. */
+@Composable
+fun NoProblemsScreen(title: String, onDismiss: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xE60B2119))
+            .pointerInput(Unit) { detectTapGestures { } }
+            .systemBarsPadding(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            Modifier
+                .padding(20.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(Color.White)
+                .padding(28.dp)
+        ) {
+            IconBadge(
+                icon = IconName.Alarm,
+                background = WakeColors.Green,
+                tint = Color.White,
+                size = 44.dp
+            )
+            WText(
+                text = title,
+                size = 24,
+                weight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 24.dp)
+            )
+            WText(
+                text = "아직 사진으로 등록한 영어 문제가 없어요.\n카메라 버튼으로 문제를 찍어 두면 다음 알람부터 문제가 나와요.",
+                size = 14,
+                color = WakeColors.Subtle,
+                lineHeight = 22.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            Box(
+                Modifier
+                    .padding(top = 24.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(WakeColors.Green)
+                    .clickable(onClick = onDismiss)
+                    .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                WText("알람 끄기", 14, color = Color.White, weight = FontWeight.Bold)
             }
         }
     }

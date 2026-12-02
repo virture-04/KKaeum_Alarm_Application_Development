@@ -64,6 +64,19 @@ object AlarmScheduler {
         return String.format(Locale.US, "%02d:%02d", displayHour, minute)
     }
 
+    /**
+     * 화면·알림에 쓰는 알람 이름. 이름 끝에 이미 "알람"이 있으면 그대로 쓰고, 없으면 " 알람"을 붙인다.
+     * 예) "" / "알람" → "알람",  "아침 알람" → "아침 알람",  "기상" → "기상 알람"
+     */
+    fun displayName(label: String?): String {
+        val name = label?.trim().orEmpty()
+        return when {
+            name.isEmpty() -> "알람"
+            name.endsWith("알람") -> name
+            else -> "$name 알람"
+        }
+    }
+
     /** "오전" / "오후" */
     fun periodText(hour: Int): String = if (hour < 12) "오전" else "오후"
 

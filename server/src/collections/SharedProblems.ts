@@ -39,8 +39,8 @@ export const SharedProblems: CollectionConfig = {
       label: '문제 유형',
       defaultValue: 'mixed',
       options: [
-        { label: '빠른 계산', value: 'quick' },
-        { label: '혼합 계산', value: 'mixed' },
+        { label: '빠른 영어 문제', value: 'quick' },
+        { label: '영어 종합 문제', value: 'mixed' },
         { label: '집중력', value: 'focus' },
       ],
       required: true,

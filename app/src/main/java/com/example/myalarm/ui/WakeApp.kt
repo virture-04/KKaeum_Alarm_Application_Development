@@ -54,7 +54,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myalarm.AlarmItem
-import com.example.myalarm.AlarmRingActivity
 import com.example.myalarm.AppStore
 import com.example.myalarm.Difficulty
 import com.example.myalarm.ProblemGenerator
@@ -71,7 +70,6 @@ data class PracticeConfig(
     val title: String,
     val difficulty: Difficulty,
     val count: Int,
-    val blank: Boolean = false,
     val customProblems: List<Problem>? = null
 )
 
@@ -199,10 +197,7 @@ fun WakeApp(state: AppState) {
                                     state = state,
                                     onOpen = { selectedId = it },
                                     onAdd = { showAdd = true },
-                                    onToggle = { toggleAlarm(it) },
-                                    onTest = { alarm ->
-                                        context.startActivity(AlarmRingActivity.testIntent(context, alarm.id))
-                                    }
+                                    onToggle = { toggleAlarm(it) }
                                 )
 
                                 1 -> ProblemsTab(
@@ -279,17 +274,9 @@ fun WakeApp(state: AppState) {
         }
 
         practice?.let { config ->
-            val problems = remember(config, state.questions.size, state.sharedProblems.size) {
-                when {
-                    config.customProblems != null -> config.customProblems
-                    config.blank -> ProblemGenerator.generateBlank(config.count)
-                    else -> ProblemGenerator.generateWithDbQuestions(
-                        questions = state.questions,
-                        shared = state.sharedProblems,
-                        difficulty = config.difficulty,
-                        count = config.count
-                    )
-                }
+            val problems = remember(config, state.questions.size) {
+                config.customProblems
+                    ?: ProblemGenerator.ocrProblems(state.questions, config.count)
             }
             ChallengeScreen(
                 ringing = false,

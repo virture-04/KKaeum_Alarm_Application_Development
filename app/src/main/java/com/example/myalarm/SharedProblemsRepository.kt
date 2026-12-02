@@ -42,8 +42,8 @@ object SharedProblemsRepository {
 
     private val categoryLabels = mapOf(
         "focus" to "집중력",
-        "mixed" to "혼합 계산",
-        "quick" to "빠른 계산"
+        "mixed" to "영어 종합 문제",
+        "quick" to "빠른 영어 문제"
     )
     private val difficultyLabels = mapOf(
         "easy" to "쉬움",

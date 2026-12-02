@@ -33,8 +33,7 @@ fun AlarmsTab(
     state: AppState,
     onOpen: (Int) -> Unit,
     onAdd: () -> Unit,
-    onToggle: (Int) -> Unit,
-    onTest: (AlarmItem) -> Unit
+    onToggle: (Int) -> Unit
 ) {
     // 켜져 있는 알람 중 가장 먼저 울릴 알람
     val next = state.alarms
@@ -83,41 +82,6 @@ fun AlarmsTab(
                 color = Color(0xFFD8F5E9), weight = FontWeight.Medium,
                 modifier = Modifier.padding(top = 12.dp)
             )
-
-            Row(
-                Modifier
-                    .padding(top = 28.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xA6087C56))
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(
-                        IconName.Book, Color.White.copy(alpha = 0.15f), Color.White,
-                        size = 40.dp, iconSize = 19.dp, radius = 12.dp
-                    )
-                    Column(Modifier.padding(start = 12.dp)) {
-                        WText("기상 미션", 12, color = Color(0xFFBFE8D8))
-                        WText(
-                            "수학 문제 ${alarm.difficulty.count}개", 14,
-                            color = Color.White, weight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
-                    }
-                }
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White)
-                        .clickable { onTest(alarm) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    WText("알람 테스트", 12, color = Color(0xFF0F7F59), weight = FontWeight.Bold)
-                }
-            }
         } else {
             WText(
                 "켜져 있는 알람이 없어요", 24,
@@ -205,17 +169,6 @@ private fun AlarmRow(alarm: AlarmItem, onOpen: () -> Unit, onToggle: () -> Unit)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Chip(AlarmScheduler.formatDays(alarm.days))
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(WakeColors.MintSoft)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                WIcon(IconName.Book, 12.dp, Color(0xFF8B9892))
-                WText(alarm.difficulty.summary, 10, color = Color(0xFF8B9892), weight = FontWeight.SemiBold)
-            }
         }
     }
 }

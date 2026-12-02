@@ -4,8 +4,8 @@ import WakeApp, { type SharedProblemNotification } from './WakeApp'
 
 const categoryLabels: Record<string, string> = {
   focus: '집중력',
-  mixed: '혼합 계산',
-  quick: '빠른 계산',
+  mixed: '영어 종합 문제',
+  quick: '빠른 영어 문제',
 }
 
 const difficultyLabels: Record<string, string> = {

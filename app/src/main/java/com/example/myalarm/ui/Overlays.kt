@@ -406,7 +406,7 @@ fun DeleteAlarmDialog(alarm: AlarmItem, onCancel: () -> Unit, onConfirm: () -> U
         ) {
             WText("알람을 삭제할까요?", 18, weight = FontWeight.ExtraBold)
             WText(
-                "${AlarmScheduler.formatAmPm(alarm.hour, alarm.minute)} · ${alarm.label} 알람이 사라져요.", 13,
+                "${AlarmScheduler.formatAmPm(alarm.hour, alarm.minute)} · ${AlarmScheduler.displayName(alarm.label)}이 사라져요.", 13,
                 color = WakeColors.Subtle, lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp)
             )
             Row(
@@ -648,7 +648,7 @@ private fun SavedProblemsPanel(state: AppState) {
 
     if (wrong.isNotEmpty()) {
         WText(
-            "틀렸던 계산 문제", 12, color = WakeColors.Muted,
+            "틀렸던 영어 문제", 12, color = WakeColors.Muted,
             weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp, bottom = 10.dp)
         )
         wrong.forEach { problem ->

@@ -12,6 +12,7 @@ import com.example.myalarm.AlarmItem
 import com.example.myalarm.AlarmScheduler
 import com.example.myalarm.AppStore
 import com.example.myalarm.ProblemRecord
+import com.example.myalarm.SHARED_IMPORT_PREFIX
 import com.example.myalarm.SharedProblem
 import com.example.myalarm.SharedProblemsRepository
 import com.example.myalarm.data.AppDatabase
@@ -176,7 +177,7 @@ class AppState(private val appContext: Context) {
                         choiceB = shared.choiceB,
                         choiceC = shared.choiceC,
                         correctAnswer = shared.correctAnswer,
-                        explanation = "공유받은 문제 (${shared.authorName})"
+                        explanation = "$SHARED_IMPORT_PREFIX (${shared.authorName})"
                     )
                 )
                 reloadQuestions()
@@ -197,7 +198,7 @@ class AppState(private val appContext: Context) {
     /** 정답이 아직 입력되지 않은 문제 수 */
     fun unansweredCount(): Int = questions.count { it.correctAnswer.isEmpty() }
 
-    /** 연습 중 틀렸던 계산 문제들 (중복 제거, 최근 순) */
+    /** 연습 중 틀렸던 영어 문제들 (중복 제거, 최근 순) */
     fun wrongProblems(): List<String> =
         records.filter { it.wrong }.sortedByDescending { it.timestamp }.map { it.problem }.distinct()
 }

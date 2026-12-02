@@ -65,14 +65,14 @@ class AlarmReceiver : BroadcastReceiver() {
         // 알람 문제 화면. 잠금 화면 위에도 뜨도록 full-screen intent 로 연결한다.
         val ringPendingIntent = AlarmRingActivity.pendingIntent(context, alarmId)
 
-        val label = alarm?.label?.takeIf { it.isNotBlank() } ?: "알람"
+        val name = AlarmScheduler.displayName(alarm?.label)
 
         val notification = NotificationCompat.Builder(
             context,
             CHANNEL_ID
         )
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("$label 알람 시간이에요!")
+            .setContentTitle("$name 시간이에요!")
             .setContentText("문제를 풀어야 알람을 끌 수 있어요.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)

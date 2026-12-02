@@ -18,12 +18,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.example.myalarm.data.AppDatabase
 import com.example.myalarm.ui.ChallengeScreen
+import com.example.myalarm.ui.NoProblemsScreen
 import com.example.myalarm.ui.WakeTheme
 
 /**
  * 알람이 울릴 때 뜨는 문제 풀이 화면.
  * 잠금 화면 위에서도 보이고, 뒤로가기로 닫을 수 없으며,
- * 난이도에 맞는 문제를 모두 맞혀야 알람 소리가 꺼진다.
+ * 사진(OCR)으로 등록한 영어 문제를 난이도 개수만큼 모두 맞혀야 알람 소리가 꺼진다.
+ * 등록된 문제가 없으면 버튼 하나로 바로 끌 수 있다.
  *
  * EXTRA_TEST = true 이면 "알람 테스트"용으로, 소리/알림은 건드리지 않고 문제만 풀어본다.
  */
@@ -69,31 +71,39 @@ class AlarmRingActivity : ComponentActivity() {
         currentIsTest = isTest
         val alarm = AlarmScheduler.load(this).find { it.id == alarmId }
         val difficulty = alarm?.difficulty ?: Difficulty.NORMAL
-        val label = alarm?.label?.takeIf { it.isNotBlank() } ?: "알람"
+        val name = AlarmScheduler.displayName(alarm?.label)
 
         setContent {
             WakeTheme {
                 // 알람 해제 전에는 뒤로가기로 나갈 수 없다
                 BackHandler(enabled = true) { }
 
-                var problems by remember { mutableStateOf<List<Problem>>(emptyList()) }
+                // null = 아직 DB 에서 불러오는 중
+                var problems by remember { mutableStateOf<List<Problem>?>(null) }
 
                 LaunchedEffect(Unit) {
                     val db = AppDatabase.getInstance(applicationContext)
                     val dbQuestions = db.questionDao().getAll()
-                    problems = ProblemGenerator.generateWithDbQuestions(
-                        questions = dbQuestions,
-                        difficulty = difficulty
-                    )
+                    problems = ProblemGenerator.ocrProblems(dbQuestions, difficulty.count)
                 }
 
-                if (problems.isNotEmpty()) {
+                val loaded = problems
+                if (loaded != null && loaded.isEmpty()) {
+                    // 사진으로 등록한(정답이 정해진) 문제가 없으면 알람을 끌 수 없게 되므로 바로 끌 수 있게 한다
+                    NoProblemsScreen(
+                        title = "$name 시간이에요!",
+                        onDismiss = {
+                            if (!isTest) stopAlarm(alarmId)
+                            finish()
+                        }
+                    )
+                } else if (loaded != null) {
                     ChallengeScreen(
                         ringing = true,
                         heading = if (isTest) "ALARM TEST" else "ALARM MISSION · 해제 불가",
-                        title = "$label 알람이에요!",
+                        title = "$name 시간이에요!",
                         subtitle = "정답을 맞혀야 알람을 끌 수 있어요.",
-                        problems = problems,
+                        problems = loaded,
                         onClose = null,
                         onProblemDone = { problem, firstWrong ->
                             if (!isTest) {
